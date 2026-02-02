@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -18,6 +19,7 @@ function PlatformAdminDashboard() {
   const [restaurants, setRestaurants] = useState([]);
   const [insights, setInsights] = useState(null);
   const [restaurantInsights, setRestaurantInsights] = useState([]);
+  const [modeChangeRequests, setModeChangeRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [editingPlan, setEditingPlan] = useState(null);
@@ -43,14 +45,16 @@ function PlatformAdminDashboard() {
 
   const fetchData = async () => {
     try {
-      const [restaurantsRes, insightsRes, restaurantInsightsRes] = await Promise.all([
+      const [restaurantsRes, insightsRes, restaurantInsightsRes, modeChangeRes] = await Promise.all([
         axios.get(`${API}/platform-admin/restaurants`, { headers: { Authorization: `Bearer ${token}` } }),
         axios.get(`${API}/platform-admin/insights`, { headers: { Authorization: `Bearer ${token}` } }),
-        axios.get(`${API}/platform-admin/restaurants/insights`, { headers: { Authorization: `Bearer ${token}` } })
+        axios.get(`${API}/platform-admin/restaurants/insights`, { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get(`${API}/platform-admin/mode-change-requests`, { headers: { Authorization: `Bearer ${token}` } })
       ]);
       setRestaurants(restaurantsRes.data);
       setInsights(insightsRes.data);
       setRestaurantInsights(restaurantInsightsRes.data);
+      setModeChangeRequests(modeChangeRes.data);
     } catch (error) {
       toast.error('Failed to load data');
     } finally {
