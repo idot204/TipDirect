@@ -16,6 +16,11 @@ import qrcode
 import io
 import base64
 from openpyxl import load_workbook
+from openpyxl.styles import Font
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+import aiosmtplib
+import asyncio
 
 
 ROOT_DIR = Path(__file__).parent
