@@ -414,14 +414,27 @@ const OnboardingPage = () => {
                 Next
               </Button>
             ) : (
-              <Button
-                onClick={handleSubmit}
-                disabled={loading}
-                className="ml-auto bg-amber-600 hover:bg-amber-700 text-white rounded-full px-8"
-                data-testid="submit-button"
-              >
-                {loading ? 'Setting up...' : 'Complete Setup'}
-              </Button>
+              <div className="ml-auto flex gap-3">
+                {formData.tipping_mode === 'individual' && (!staffFile && manualStaff.length === 0) && (
+                  <Button
+                    onClick={handleSaveAndExit}
+                    disabled={loading}
+                    variant="outline"
+                    className="rounded-full px-8"
+                    data-testid="save-exit-button"
+                  >
+                    {loading ? 'Saving...' : 'Save & Add Staff Later'}
+                  </Button>
+                )}
+                <Button
+                  onClick={handleSubmit}
+                  disabled={loading}
+                  className="bg-amber-600 hover:bg-amber-700 text-white rounded-full px-8"
+                  data-testid="submit-button"
+                >
+                  {loading ? 'Setting up...' : 'Complete Setup'}
+                </Button>
+              </div>
             )}
           </div>
         </div>
