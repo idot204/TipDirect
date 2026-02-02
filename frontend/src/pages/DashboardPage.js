@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import StaffList from '@/components/StaffList';
 import FeedbackList from '@/components/FeedbackList';
 
@@ -18,6 +19,9 @@ function DashboardPage() {
   const [newStaff, setNewStaff] = useState({ name: '', upi_id: '' });
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
+  const [modeChangeRequest, setModeChangeRequest] = useState(null);
+  const [showModeChangeDialog, setShowModeChangeDialog] = useState(false);
+  const printRef = useRef(null);
   const navigate = useNavigate();
   const token = localStorage.getItem('token');
 
