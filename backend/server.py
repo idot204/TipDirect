@@ -562,6 +562,26 @@ async def get_guest_restaurant(restaurant_id: str):
     return GuestRestaurantInfo(
         id=restaurant["id"],
         name=restaurant["name"],
+        slug=restaurant.get("slug", ""),
+        category=restaurant["category"],
+        tipping_mode=restaurant["tipping_mode"],
+        pooled_upi=restaurant.get("pooled_upi"),
+        google_review_link=restaurant.get("google_review_link"),
+        review_clicks_available=review_clicks_available
+    )
+
+@api_router.get("/guest/slug/{slug}", response_model=GuestRestaurantInfo)
+async def get_guest_restaurant_by_slug(slug: str):
+    restaurant = await db.restaurants.find_one({"slug": slug}, {"_id": 0})
+    if not restaurant:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Restaurant not found")
+    
+    review_clicks_available = restaurant.get("review_clicks_used", 0) < 100
+    
+    return GuestRestaurantInfo(
+        id=restaurant["id"],
+        name=restaurant["name"],
+        slug=restaurant.get("slug", ""),
         category=restaurant["category"],
         tipping_mode=restaurant["tipping_mode"],
         pooled_upi=restaurant.get("pooled_upi"),
