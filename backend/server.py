@@ -680,6 +680,8 @@ async def get_dashboard_stats(admin=Depends(get_current_admin)):
     
     restaurant = await db.restaurants.find_one({"id": admin["restaurant_id"]}, {"_id": 0})
     review_clicks_used = restaurant.get("review_clicks_used", 0) if restaurant else 0
+    review_click_limit = restaurant.get("review_click_limit", 100) if restaurant else 100
+    plan_type = restaurant.get("plan_type", "freemium") if restaurant else "freemium"
     
     feedbacks = await db.feedbacks.find(
         {"restaurant_id": admin["restaurant_id"]},
@@ -694,7 +696,8 @@ async def get_dashboard_stats(admin=Depends(get_current_admin)):
     return DashboardStats(
         tips_count=tips_count,
         review_clicks_used=review_clicks_used,
-        review_clicks_limit=100,
+        review_clicks_limit=review_click_limit,
+        plan_type=plan_type,
         feedbacks=feedback_responses
     )
 
