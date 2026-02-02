@@ -36,11 +36,13 @@ function DashboardPage() {
       const responses = await Promise.all([
         axios.get(`${API}/restaurant/me`, { headers: h }),
         axios.get(`${API}/dashboard/stats`, { headers: h }),
-        axios.get(`${API}/staff`, { headers: h })
+        axios.get(`${API}/staff`, { headers: h }),
+        axios.get(`${API}/restaurant/mode-change-request`, { headers: h })
       ]);
       setRestaurant(responses[0].data);
       setStats(responses[1].data);
       setStaff(responses[2].data);
+      setModeChangeRequest(responses[3].data);
     } catch (e) {
       toast.error('Failed to load');
     } finally {
