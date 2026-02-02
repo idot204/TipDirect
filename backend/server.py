@@ -117,6 +117,7 @@ class StaffCreate(BaseModel):
     name: str
     upi_id: str
     is_active: bool = True
+    photo_url: Optional[str] = None
 
 class StaffUpdate(BaseModel):
     name: Optional[str] = None
