@@ -11,25 +11,14 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const TIP_AMOUNTS = {
-  casual: {
-    default: [10, 20, 30, 50],
-    under_2000: [10, 20, 30, 40],
-    between_2000_5000: [30, 50, 70, 100],
-    above_5000: [50, 100, 150, 200]
-  },
-  midrange: {
-    default: [30, 50, 70, 100],
-    under_2000: [20, 30, 50, 70],
-    between_2000_5000: [50, 70, 100, 150],
-    above_5000: [100, 150, 200, 300]
-  },
-  premium: {
-    default: [50, 100, 150, 200],
-    under_2000: [30, 50, 70, 100],
-    between_2000_5000: [70, 100, 150, 200],
-    above_5000: [150, 200, 300, 500]
-  }
+// Default tip suggestions (no bill size selected)
+const DEFAULT_TIP_AMOUNTS = [50, 100, 200, 300];
+
+// Bill size-based tip suggestions
+const BILL_SIZE_TIP_AMOUNTS = {
+  under_2000: [50, 100, 150, 200],
+  between_2000_5000: [150, 300, 500, 700],
+  above_5000: [300, 500, 800, 1000]
 };
 
 const GuestTipPage = () => {
