@@ -35,6 +35,7 @@ function App() {
             </ProtectedRoute>
           } />
           <Route path="/tip/:restaurantId" element={<GuestTipPage />} />
+          <Route path="/:slug/tips" element={<GuestTipPage />} />
           <Route path="/" element={<Navigate to="/auth" replace />} />
         </Routes>
       </BrowserRouter>
