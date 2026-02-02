@@ -131,6 +131,7 @@ class StaffResponse(BaseModel):
     name: str
     upi_id: str
     is_active: bool
+    photo_url: Optional[str] = None
 
 class TipCreate(BaseModel):
     staff_id: Optional[str] = None
