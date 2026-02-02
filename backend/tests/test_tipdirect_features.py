@@ -333,6 +333,7 @@ class TestModeChangeApproval:
             "email": unique_email,
             "password": "testpass123"
         })
+        assert reg_response.status_code == 200, f"Registration failed: {reg_response.status_code} - {reg_response.text}"
         admin_token = reg_response.json()["access_token"]
         
         # Create restaurant with individual mode
