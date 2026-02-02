@@ -312,6 +312,39 @@ async def get_my_restaurant(admin=Depends(get_current_admin)):
     if not restaurant:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Restaurant not found")
     
+    # Migration: Add missing fields to existing restaurants
+    needs_update = False
+    updates = {}
+    
+    if "slug" not in restaurant or not restaurant.get("slug"):
+        slug = generate_slug(restaurant["name"])
+        existing_slug = await db.restaurants.find_one({"slug": slug, "id": {"$ne": restaurant["id"]}}, {"_id": 0})
+        if existing_slug:
+            slug = f"{slug}-{restaurant['id'][:8]}"
+        updates["slug"] = slug
+        needs_update = True
+    
+    if "tip_link" not in restaurant or not restaurant.get("tip_link"):
+        slug = updates.get("slug", restaurant.get("slug", generate_slug(restaurant["name"])))
+        updates["tip_link"] = f"www.tipdirect.in/{slug}/tips"
+        needs_update = True
+    
+    if "plan_type" not in restaurant:
+        updates["plan_type"] = "freemium"
+        needs_update = True
+    
+    if "review_click_limit" not in restaurant:
+        updates["review_click_limit"] = 100
+        needs_update = True
+    
+    if "enforce_review_limit" not in restaurant:
+        updates["enforce_review_limit"] = True
+        needs_update = True
+    
+    if needs_update:
+        await db.restaurants.update_one({"id": admin["restaurant_id"]}, {"$set": updates})
+        restaurant.update(updates)
+    
     return RestaurantResponse(**{k: v for k, v in restaurant.items() if k != "created_at"})
 
 @api_router.put("/restaurant/me", response_model=RestaurantResponse)
