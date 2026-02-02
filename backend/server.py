@@ -123,6 +123,7 @@ class StaffUpdate(BaseModel):
     name: Optional[str] = None
     upi_id: Optional[str] = None
     is_active: Optional[bool] = None
+    photo_url: Optional[str] = None
 
 class StaffResponse(BaseModel):
     id: str
