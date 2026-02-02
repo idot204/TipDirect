@@ -64,8 +64,8 @@ const GuestTipPage = () => {
         setStep('server-selection');
       }
 
-      const category = restaurantRes.data.category;
-      setTipAmounts(TIP_AMOUNTS[category]?.default || TIP_AMOUNTS.casual.default);
+      // Set default tip amounts (no bill size selected)
+      setTipAmounts(DEFAULT_TIP_AMOUNTS);
     } catch (error) {
       toast.error('Restaurant not found');
       setStep('error');
@@ -73,21 +73,14 @@ const GuestTipPage = () => {
   };
 
   const handleBillRangeSelect = (range) => {
-    setBillRange(range);
-    const category = restaurant.category;
-    let amounts;
-
-    if (range === 'under_2000') {
-      amounts = TIP_AMOUNTS[category]?.under_2000;
-    } else if (range === 'between_2000_5000') {
-      amounts = TIP_AMOUNTS[category]?.between_2000_5000;
-    } else if (range === 'above_5000') {
-      amounts = TIP_AMOUNTS[category]?.above_5000;
+    // Toggle behavior: clicking same range again deselects it
+    if (billRange === range) {
+      setBillRange(null);
+      setTipAmounts(DEFAULT_TIP_AMOUNTS);
     } else {
-      amounts = TIP_AMOUNTS[category]?.default;
+      setBillRange(range);
+      setTipAmounts(BILL_SIZE_TIP_AMOUNTS[range] || DEFAULT_TIP_AMOUNTS);
     }
-
-    setTipAmounts(amounts || TIP_AMOUNTS.casual.default);
   };
 
   const handleServerSelect = (staffMember) => {
