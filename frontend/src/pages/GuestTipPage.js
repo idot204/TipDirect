@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
@@ -42,6 +42,8 @@ const GuestTipPage = () => {
   const [tipAmounts, setTipAmounts] = useState([]);
   const [selectedAmount, setSelectedAmount] = useState(null);
   const [customAmount, setCustomAmount] = useState('');
+  // Use ref to store confirmed amount to prevent state timing issues
+  const confirmedAmountRef = useRef(null);
   const [confirmedAmount, setConfirmedAmount] = useState(null);
 
   useEffect(() => {
@@ -111,6 +113,8 @@ const GuestTipPage = () => {
       return;
     }
 
+    // Store in ref immediately for reliable access
+    confirmedAmountRef.current = amount;
     setConfirmedAmount(amount);
 
     let upiId, name;
@@ -132,10 +136,12 @@ const GuestTipPage = () => {
   };
 
   const handleTipConfirmation = async () => {
+    // Use ref as fallback for confirmed amount
+    const tipAmount = confirmedAmount || confirmedAmountRef.current;
     try {
       await axios.post(`${API}/guest/${restaurant.id}/tip`, {
         staff_id: selectedStaff?.id,
-        amount: confirmedAmount
+        amount: tipAmount
       });
       
       if (restaurant?.review_clicks_available && restaurant?.google_review_link) {
@@ -151,6 +157,11 @@ const GuestTipPage = () => {
     } catch (error) {
       toast.error('Failed to record tip');
     }
+  };
+  
+  // Get display amount using state or ref fallback
+  const getDisplayAmount = () => {
+    return confirmedAmount || confirmedAmountRef.current || 0;
   };
 
   if (step === 'loading') {
@@ -289,7 +300,7 @@ const GuestTipPage = () => {
               
               <div className="my-6 p-4 bg-gray-50 rounded-xl">
                 <p className="text-sm text-gray-600 mb-1">Tip Amount</p>
-                <p className="text-3xl font-bold text-emerald-700" data-testid="confirmed-tip-amount">₹{confirmedAmount}</p>
+                <p className="text-3xl font-bold text-emerald-700" data-testid="confirmed-tip-amount">₹{getDisplayAmount()}</p>
                 {restaurant.tipping_mode === 'individual' && selectedStaff && (
                   <p className="text-sm text-gray-600 mt-2">To: {selectedStaff.name}</p>
                 )}
