@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -17,29 +16,30 @@ const DashboardPage = () => {
   const [stats, setStats] = useState(null);
   const [staff, setStaff] = useState([]);
   const [newStaff, setNewStaff] = useState({ name: '', upi_id: '' });
-  const [editingStaff, setEditingStaff] = useState(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
   const token = localStorage.getItem('token');
 
   useEffect(() => {
-    fetchData();
+    loadDashboardData();
+    // eslint-disable-next-line
   }, []);
 
-  const fetchData = async () => {
+  const loadDashboardData = async () => {
     try {
+      const headers = { Authorization: `Bearer ${token}` };
       const [restaurantRes, statsRes, staffRes] = await Promise.all([
-        axios.get(`${API}/restaurant/me`, { headers: { Authorization: `Bearer ${token}` } }),
-        axios.get(`${API}/dashboard/stats`, { headers: { Authorization: `Bearer ${token}` } }),
-        axios.get(`${API}/staff`, { headers: { Authorization: `Bearer ${token}` } })
+        axios.get(`${API}/restaurant/me`, { headers }),
+        axios.get(`${API}/dashboard/stats`, { headers }),
+        axios.get(`${API}/staff`, { headers })
       ]);
 
       setRestaurant(restaurantRes.data);
       setStats(statsRes.data);
       setStaff(staffRes.data);
     } catch (error) {
-      toast.error('Failed to load dashboard data');
+      toast.error('Failed to load dashboard');
     } finally {
       setLoading(false);
     }
@@ -56,29 +56,24 @@ const DashboardPage = () => {
       await axios.post(`${API}/staff`, newStaff, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      toast.success('Staff added successfully');
+      toast.success('Staff added');
       setNewStaff({ name: '', upi_id: '' });
-      fetchData();
+      loadDashboardData();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to add staff');
+      toast.error('Failed to add staff');
     }
   };
 
-  const handleUpdateStaff = async (staffId, updates) => {
+  const handleToggleStaff = async (staffId, isActive) => {
     try {
-      await axios.put(`${API}/staff/${staffId}`, updates, {
+      await axios.put(`${API}/staff/${staffId}`, { is_active: !isActive }, {
         headers: { Authorization: `Bearer ${token}` }
       });
       toast.success('Staff updated');
-      setEditingStaff(null);
-      fetchData();
+      loadDashboardData();
     } catch (error) {
-      toast.error('Failed to update staff');
+      toast.error('Update failed');
     }
-  };
-
-  const handleToggleActive = async (staffId, currentStatus) => {
-    await handleUpdateStaff(staffId, { is_active: !currentStatus });
   };
 
   const handleBulkUpload = async (e) => {
@@ -95,10 +90,10 @@ const DashboardPage = () => {
           'Content-Type': 'multipart/form-data'
         }
       });
-      toast.success('Staff uploaded successfully');
-      fetchData();
+      toast.success('Staff uploaded');
+      loadDashboardData();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Upload failed');
+      toast.error('Upload failed');
     }
   };
 
@@ -139,7 +134,7 @@ const DashboardPage = () => {
         <Tabs defaultValue="overview" className="space-y-8">
           <TabsList className="bg-white border border-gray-200 rounded-full p-1">
             <TabsTrigger value="overview" className="rounded-full" data-testid="tab-overview">Overview</TabsTrigger>
-            <TabsTrigger value="staff" className="rounded-full" data-testid="tab-staff">Staff Management</TabsTrigger>
+            <TabsTrigger value="staff" className="rounded-full" data-testid="tab-staff">Staff</TabsTrigger>
             <TabsTrigger value="qr" className="rounded-full" data-testid="tab-qr">QR Code</TabsTrigger>
             <TabsTrigger value="feedback" className="rounded-full" data-testid="tab-feedback">Feedback</TabsTrigger>
           </TabsList>
@@ -244,7 +239,7 @@ const DashboardPage = () => {
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => handleToggleActive(member.id, member.is_active)}
+                              onClick={() => handleToggleStaff(member.id, member.is_active)}
                               className="rounded-full"
                               data-testid={`toggle-staff-${member.id}`}
                             >
@@ -290,19 +285,19 @@ const DashboardPage = () => {
               <CardContent>
                 {stats?.feedbacks && stats.feedbacks.length > 0 ? (
                   <div className="space-y-4">
-                    {stats.feedbacks.map((feedback) => (
-                      <div key={feedback.id} className="p-4 bg-gray-50 rounded-xl" data-testid={`feedback-${feedback.id}`}>
-                        {feedback.rating && (
+                    {stats.feedbacks.map((fb) => (
+                      <div key={fb.id} className="p-4 bg-gray-50 rounded-xl" data-testid={`feedback-${fb.id}`}>
+                        {fb.rating && (
                           <div className="flex items-center gap-1 mb-2">
-                            {[...Array(5)].map((_, i) => (
-                              <svg key={i} className={`w-5 h-5 ${i < feedback.rating ? 'text-amber-500' : 'text-gray-300'}`} fill="currentColor" viewBox="0 0 20 20">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <svg key={star} className={`w-5 h-5 ${star <= fb.rating ? 'text-amber-500' : 'text-gray-300'}`} fill="currentColor" viewBox="0 0 20 20">
                                 <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
                               </svg>
                             ))}
                           </div>
                         )}
-                        {feedback.comment && <p className="text-gray-700">{feedback.comment}</p>}
-                        <p className="text-xs text-gray-500 mt-2">{new Date(feedback.timestamp).toLocaleString()}</p>
+                        {fb.comment && <p className="text-gray-700">{fb.comment}</p>}
+                        <p className="text-xs text-gray-500 mt-2">{new Date(fb.timestamp).toLocaleString()}</p>
                       </div>
                     ))}
                   </div>
