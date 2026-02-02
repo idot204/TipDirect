@@ -120,23 +120,94 @@ function DashboardPage() {
 
         {activeTab === 'overview' && (
           <div data-testid="overview-tab">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <Card className="rounded-xl">
-                <CardHeader><CardTitle className="text-sm text-gray-600">Total Tips</CardTitle></CardHeader>
-                <CardContent><div className="text-4xl font-bold text-emerald-700" data-testid="tips-count">{stats?.tips_count || 0}</div></CardContent>
-              </Card>
-              <Card className="rounded-xl">
-                <CardHeader><CardTitle className="text-sm text-gray-600">Review Clicks</CardTitle></CardHeader>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+              <Card className="rounded-xl shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-sm text-gray-600">Total Tips</CardTitle>
+                </CardHeader>
                 <CardContent>
-                  <div className="text-4xl font-bold text-amber-600" data-testid="review-clicks">{stats?.review_clicks_used || 0} / {stats?.review_clicks_limit || 100}</div>
-                  {stats?.review_clicks_used >= 100 && <p className="text-sm text-red-600 mt-2" data-testid="review-limit-message">Review prompts paused. Upgrade to continue.</p>}
+                  <div className="text-4xl font-bold text-emerald-700" data-testid="tips-count">{stats?.tips_count || 0}</div>
                 </CardContent>
               </Card>
-              <Card className="rounded-xl">
-                <CardHeader><CardTitle className="text-sm text-gray-600">Active Staff</CardTitle></CardHeader>
-                <CardContent><div className="text-4xl font-bold text-gray-900" data-testid="active-staff-count">{activeStaffCount}</div></CardContent>
+
+              <Card className="rounded-xl shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-sm text-gray-600">Active Staff</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-4xl font-bold text-gray-900" data-testid="active-staff-count">{activeStaffCount}</div>
+                </CardContent>
+              </Card>
+
+              <Card className="rounded-xl shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-sm text-gray-600">Current Plan</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-emerald-700 capitalize" data-testid="plan-type">{stats?.plan_type || 'Freemium'}</div>
+                </CardContent>
               </Card>
             </div>
+
+            <Card className="rounded-xl shadow-sm">
+              <CardHeader>
+                <CardTitle>Review Redirects Usage</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-gray-600">Used</p>
+                      <p className="text-3xl font-bold text-amber-600" data-testid="review-clicks-display">
+                        {stats?.review_clicks_used || 0} <span className="text-lg text-gray-500">of {stats?.review_clicks_limit || 100}</span>
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm text-gray-600">Remaining</p>
+                      <p className="text-2xl font-bold text-emerald-700" data-testid="review-clicks-remaining">
+                        {(stats?.review_clicks_limit || 100) - (stats?.review_clicks_used || 0)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="w-full bg-gray-200 rounded-full h-3">
+                    <div 
+                      className={`h-3 rounded-full transition-all ${
+                        ((stats?.review_clicks_used || 0) / (stats?.review_clicks_limit || 100) * 100) >= 100 
+                          ? 'bg-red-600' 
+                          : ((stats?.review_clicks_used || 0) / (stats?.review_clicks_limit || 100) * 100) >= 80 
+                          ? 'bg-amber-500' 
+                          : 'bg-emerald-600'
+                      }`}
+                      style={{ width: `${Math.min(((stats?.review_clicks_used || 0) / (stats?.review_clicks_limit || 100) * 100), 100)}%` }}
+                      data-testid="review-usage-bar"
+                    ></div>
+                  </div>
+
+                  <div>
+                    {((stats?.review_clicks_used || 0) / (stats?.review_clicks_limit || 100) * 100) >= 100 ? (
+                      <div className="p-3 bg-red-50 border border-red-200 rounded-lg" data-testid="limit-reached-message">
+                        <p className="text-sm text-red-800 font-medium">Review limit reached. Please contact TipDirect to continue collecting reviews.</p>
+                      </div>
+                    ) : ((stats?.review_clicks_used || 0) / (stats?.review_clicks_limit || 100) * 100) >= 80 ? (
+                      <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg" data-testid="limit-warning-message">
+                        <p className="text-sm text-amber-800 font-medium">
+                          You have used {stats?.review_clicks_used || 0} of {stats?.review_clicks_limit || 100} review redirects. 
+                          {(stats?.review_clicks_limit || 100) - (stats?.review_clicks_used || 0)} redirects remaining.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg" data-testid="limit-normal-message">
+                        <p className="text-sm text-emerald-800">
+                          You have used {stats?.review_clicks_used || 0} of {stats?.review_clicks_limit || 100} review redirects. 
+                          {(stats?.review_clicks_limit || 100) - (stats?.review_clicks_used || 0)} redirects remaining.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         )}
 
