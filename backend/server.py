@@ -1,72 +1,467 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, Depends, HTTPException, status, UploadFile, File
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field, ConfigDict, EmailStr
+from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+from passlib.context import CryptContext
+from jose import JWTError, jwt
+import qrcode
+import io
+import base64
+from openpyxl import load_workbook
 
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+security = HTTPBearer()
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
+SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "your-secret-key-change-in-production")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_DAYS = 30
+
+
+def hash_password(password: str) -> str:
+    return pwd_context.hash(password)
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    return pwd_context.verify(plain_password, hashed_password)
+
+def create_access_token(data: dict) -> str:
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + timedelta(days=ACCESS_TOKEN_EXPIRE_DAYS)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+async def get_current_admin(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        admin_id: str = payload.get("sub")
+        if admin_id is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    except JWTError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
     
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    admin = await db.admins.find_one({"id": admin_id}, {"_id": 0})
+    if admin is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Admin not found")
+    return admin
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+class AdminSignup(BaseModel):
+    email: EmailStr
+    password: str
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
+class AdminLogin(BaseModel):
+    email: EmailStr
+    password: str
+
+class AdminResponse(BaseModel):
+    id: str
+    email: str
+    restaurant_id: Optional[str] = None
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    admin: AdminResponse
+
+class RestaurantCreate(BaseModel):
+    name: str
+    category: str
+    tipping_mode: str
+    pooled_upi: Optional[str] = None
+    google_review_link: Optional[str] = None
+
+class RestaurantUpdate(BaseModel):
+    name: Optional[str] = None
+    category: Optional[str] = None
+    tipping_mode: Optional[str] = None
+    pooled_upi: Optional[str] = None
+    google_review_link: Optional[str] = None
+
+class RestaurantResponse(BaseModel):
+    id: str
+    name: str
+    category: str
+    tipping_mode: str
+    pooled_upi: Optional[str] = None
+    google_review_link: Optional[str] = None
+    qr_code: Optional[str] = None
+    review_clicks_used: int = 0
+    admin_id: str
+
+class StaffCreate(BaseModel):
+    name: str
+    upi_id: str
+    is_active: bool = True
+
+class StaffUpdate(BaseModel):
+    name: Optional[str] = None
+    upi_id: Optional[str] = None
+    is_active: Optional[bool] = None
+
+class StaffResponse(BaseModel):
+    id: str
+    restaurant_id: str
+    name: str
+    upi_id: str
+    is_active: bool
+
+class TipCreate(BaseModel):
+    staff_id: Optional[str] = None
+    amount: Optional[float] = None
+
+class FeedbackCreate(BaseModel):
+    rating: Optional[int] = None
+    comment: Optional[str] = None
+
+class FeedbackResponse(BaseModel):
+    id: str
+    restaurant_id: str
+    rating: Optional[int] = None
+    comment: Optional[str] = None
+    timestamp: str
+
+class DashboardStats(BaseModel):
+    tips_count: int
+    review_clicks_used: int
+    review_clicks_limit: int
+    feedbacks: List[FeedbackResponse]
+
+class GuestRestaurantInfo(BaseModel):
+    id: str
+    name: str
+    category: str
+    tipping_mode: str
+    pooled_upi: Optional[str] = None
+    google_review_link: Optional[str] = None
+    review_clicks_available: bool
+
+
+@api_router.post("/auth/register", response_model=TokenResponse)
+async def register(signup: AdminSignup):
+    existing = await db.admins.find_one({"email": signup.email}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
+    admin_id = str(uuid.uuid4())
+    admin_doc = {
+        "id": admin_id,
+        "email": signup.email,
+        "password_hash": hash_password(signup.password),
+        "restaurant_id": None,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
     
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    await db.admins.insert_one(admin_doc)
+    
+    access_token = create_access_token(data={"sub": admin_id})
+    admin_response = AdminResponse(id=admin_id, email=signup.email, restaurant_id=None)
+    
+    return TokenResponse(access_token=access_token, admin=admin_response)
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+@api_router.post("/auth/login", response_model=TokenResponse)
+async def login(login_data: AdminLogin):
+    admin = await db.admins.find_one({"email": login_data.email}, {"_id": 0})
+    if not admin or not verify_password(login_data.password, admin["password_hash"]):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
     
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
+    access_token = create_access_token(data={"sub": admin["id"]})
+    admin_response = AdminResponse(
+        id=admin["id"],
+        email=admin["email"],
+        restaurant_id=admin.get("restaurant_id")
+    )
     
-    return status_checks
+    return TokenResponse(access_token=access_token, admin=admin_response)
 
-# Include the router in the main app
+
+def generate_qr_code(restaurant_id: str, frontend_url: str) -> str:
+    url = f"{frontend_url}/tip/{restaurant_id}"
+    qr = qrcode.QRCode(version=1, box_size=10, border=4)
+    qr.add_data(url)
+    qr.make(fit=True)
+    
+    img = qr.make_image(fill_color="black", back_color="white")
+    buffer = io.BytesIO()
+    img.save(buffer, format="PNG")
+    buffer.seek(0)
+    img_str = base64.b64encode(buffer.getvalue()).decode()
+    return f"data:image/png;base64,{img_str}"
+
+
+@api_router.post("/restaurant", response_model=RestaurantResponse)
+async def create_restaurant(restaurant: RestaurantCreate, admin=Depends(get_current_admin)):
+    existing_restaurant = await db.restaurants.find_one({"admin_id": admin["id"]}, {"_id": 0})
+    if existing_restaurant:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Restaurant already exists")
+    
+    restaurant_id = str(uuid.uuid4())
+    frontend_url = os.environ.get("FRONTEND_URL", "https://digitaltips.preview.emergentagent.com")
+    qr_code = generate_qr_code(restaurant_id, frontend_url)
+    
+    restaurant_doc = {
+        "id": restaurant_id,
+        "name": restaurant.name,
+        "category": restaurant.category,
+        "tipping_mode": restaurant.tipping_mode,
+        "pooled_upi": restaurant.pooled_upi,
+        "google_review_link": restaurant.google_review_link,
+        "qr_code": qr_code,
+        "review_clicks_used": 0,
+        "admin_id": admin["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.restaurants.insert_one(restaurant_doc)
+    await db.admins.update_one({"id": admin["id"]}, {"$set": {"restaurant_id": restaurant_id}})
+    
+    return RestaurantResponse(**{k: v for k, v in restaurant_doc.items() if k != "created_at"})
+
+@api_router.get("/restaurant/me", response_model=RestaurantResponse)
+async def get_my_restaurant(admin=Depends(get_current_admin)):
+    if not admin.get("restaurant_id"):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Restaurant not found")
+    
+    restaurant = await db.restaurants.find_one({"id": admin["restaurant_id"]}, {"_id": 0})
+    if not restaurant:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Restaurant not found")
+    
+    return RestaurantResponse(**{k: v for k, v in restaurant.items() if k != "created_at"})
+
+@api_router.put("/restaurant/me", response_model=RestaurantResponse)
+async def update_my_restaurant(update: RestaurantUpdate, admin=Depends(get_current_admin)):
+    if not admin.get("restaurant_id"):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Restaurant not found")
+    
+    update_data = {k: v for k, v in update.model_dump().items() if v is not None}
+    if update_data:
+        await db.restaurants.update_one({"id": admin["restaurant_id"]}, {"$set": update_data})
+    
+    restaurant = await db.restaurants.find_one({"id": admin["restaurant_id"]}, {"_id": 0})
+    return RestaurantResponse(**{k: v for k, v in restaurant.items() if k != "created_at"})
+
+
+@api_router.post("/staff", response_model=StaffResponse)
+async def create_staff(staff: StaffCreate, admin=Depends(get_current_admin)):
+    if not admin.get("restaurant_id"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No restaurant found")
+    
+    staff_id = str(uuid.uuid4())
+    staff_doc = {
+        "id": staff_id,
+        "restaurant_id": admin["restaurant_id"],
+        "name": staff.name.strip(),
+        "upi_id": staff.upi_id.strip(),
+        "is_active": staff.is_active,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.staff.insert_one(staff_doc)
+    return StaffResponse(**{k: v for k, v in staff_doc.items() if k != "created_at"})
+
+@api_router.post("/staff/bulk")
+async def bulk_upload_staff(file: UploadFile = File(...), admin=Depends(get_current_admin)):
+    if not admin.get("restaurant_id"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No restaurant found")
+    
+    if not file.filename.endswith(('.xlsx', '.xls')):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid file format. Please upload Excel file")
+    
+    contents = await file.read()
+    wb = load_workbook(io.BytesIO(contents))
+    ws = wb.active
+    
+    staff_list = []
+    for row in ws.iter_rows(min_row=2, values_only=True):
+        if not row[0] or not row[1]:
+            continue
+        
+        name = str(row[0]).strip()
+        upi_id = str(row[1]).strip()
+        is_active = row[2] if len(row) > 2 and row[2] is not None else True
+        if isinstance(is_active, str):
+            is_active = is_active.lower() in ['true', 'yes', '1', 'active']
+        
+        staff_id = str(uuid.uuid4())
+        staff_doc = {
+            "id": staff_id,
+            "restaurant_id": admin["restaurant_id"],
+            "name": name,
+            "upi_id": upi_id,
+            "is_active": bool(is_active),
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        staff_list.append(staff_doc)
+    
+    if staff_list:
+        await db.staff.insert_many(staff_list)
+    
+    return {"message": f"Successfully uploaded {len(staff_list)} staff members", "count": len(staff_list)}
+
+@api_router.get("/staff", response_model=List[StaffResponse])
+async def get_staff(admin=Depends(get_current_admin)):
+    if not admin.get("restaurant_id"):
+        return []
+    
+    staff_list = await db.staff.find({"restaurant_id": admin["restaurant_id"]}, {"_id": 0}).to_list(1000)
+    return [StaffResponse(**{k: v for k, v in s.items() if k != "created_at"}) for s in staff_list]
+
+@api_router.put("/staff/{staff_id}", response_model=StaffResponse)
+async def update_staff(staff_id: str, update: StaffUpdate, admin=Depends(get_current_admin)):
+    if not admin.get("restaurant_id"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No restaurant found")
+    
+    update_data = {k: v for k, v in update.model_dump().items() if v is not None}
+    if update_data:
+        await db.staff.update_one(
+            {"id": staff_id, "restaurant_id": admin["restaurant_id"]},
+            {"$set": update_data}
+        )
+    
+    staff = await db.staff.find_one({"id": staff_id, "restaurant_id": admin["restaurant_id"]}, {"_id": 0})
+    if not staff:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff not found")
+    
+    return StaffResponse(**{k: v for k, v in staff.items() if k != "created_at"})
+
+@api_router.delete("/staff/{staff_id}")
+async def delete_staff(staff_id: str, admin=Depends(get_current_admin)):
+    if not admin.get("restaurant_id"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No restaurant found")
+    
+    result = await db.staff.update_one(
+        {"id": staff_id, "restaurant_id": admin["restaurant_id"]},
+        {"$set": {"is_active": False}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff not found")
+    
+    return {"message": "Staff deactivated successfully"}
+
+
+@api_router.get("/guest/{restaurant_id}", response_model=GuestRestaurantInfo)
+async def get_guest_restaurant(restaurant_id: str):
+    restaurant = await db.restaurants.find_one({"id": restaurant_id}, {"_id": 0})
+    if not restaurant:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Restaurant not found")
+    
+    review_clicks_available = restaurant.get("review_clicks_used", 0) < 100
+    
+    return GuestRestaurantInfo(
+        id=restaurant["id"],
+        name=restaurant["name"],
+        category=restaurant["category"],
+        tipping_mode=restaurant["tipping_mode"],
+        pooled_upi=restaurant.get("pooled_upi"),
+        google_review_link=restaurant.get("google_review_link"),
+        review_clicks_available=review_clicks_available
+    )
+
+@api_router.get("/guest/{restaurant_id}/staff", response_model=List[StaffResponse])
+async def get_guest_staff(restaurant_id: str):
+    staff_list = await db.staff.find(
+        {"restaurant_id": restaurant_id, "is_active": True},
+        {"_id": 0}
+    ).to_list(1000)
+    return [StaffResponse(**{k: v for k, v in s.items() if k != "created_at"}) for s in staff_list]
+
+@api_router.post("/guest/{restaurant_id}/tip")
+async def record_tip(restaurant_id: str, tip: TipCreate):
+    restaurant = await db.restaurants.find_one({"id": restaurant_id}, {"_id": 0})
+    if not restaurant:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Restaurant not found")
+    
+    tip_doc = {
+        "id": str(uuid.uuid4()),
+        "restaurant_id": restaurant_id,
+        "staff_id": tip.staff_id,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.tips.insert_one(tip_doc)
+    return {"message": "Tip recorded successfully"}
+
+@api_router.post("/guest/{restaurant_id}/feedback")
+async def submit_feedback(restaurant_id: str, feedback: FeedbackCreate):
+    restaurant = await db.restaurants.find_one({"id": restaurant_id}, {"_id": 0})
+    if not restaurant:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Restaurant not found")
+    
+    feedback_doc = {
+        "id": str(uuid.uuid4()),
+        "restaurant_id": restaurant_id,
+        "rating": feedback.rating,
+        "comment": feedback.comment,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.feedbacks.insert_one(feedback_doc)
+    return {"message": "Feedback submitted successfully"}
+
+@api_router.post("/guest/{restaurant_id}/review-click")
+async def track_review_click(restaurant_id: str):
+    restaurant = await db.restaurants.find_one({"id": restaurant_id}, {"_id": 0})
+    if not restaurant:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Restaurant not found")
+    
+    current_clicks = restaurant.get("review_clicks_used", 0)
+    if current_clicks < 100:
+        await db.restaurants.update_one(
+            {"id": restaurant_id},
+            {"$inc": {"review_clicks_used": 1}}
+        )
+    
+    return {"message": "Review click tracked"}
+
+
+@api_router.get("/dashboard/stats", response_model=DashboardStats)
+async def get_dashboard_stats(admin=Depends(get_current_admin)):
+    if not admin.get("restaurant_id"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No restaurant found")
+    
+    tips_count = await db.tips.count_documents({"restaurant_id": admin["restaurant_id"]})
+    
+    restaurant = await db.restaurants.find_one({"id": admin["restaurant_id"]}, {"_id": 0})
+    review_clicks_used = restaurant.get("review_clicks_used", 0) if restaurant else 0
+    
+    feedbacks = await db.feedbacks.find(
+        {"restaurant_id": admin["restaurant_id"]},
+        {"_id": 0}
+    ).sort("timestamp", -1).limit(50).to_list(50)
+    
+    feedback_responses = [
+        FeedbackResponse(**{k: v for k, v in f.items()})
+        for f in feedbacks
+    ]
+    
+    return DashboardStats(
+        tips_count=tips_count,
+        review_clicks_used=review_clicks_used,
+        review_clicks_limit=100,
+        feedbacks=feedback_responses
+    )
+
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,7 +472,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
