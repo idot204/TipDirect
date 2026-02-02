@@ -16,7 +16,7 @@ from jose import JWTError, jwt
 import qrcode
 import io
 import base64
-from openpyxl import load_workbook
+from openpyxl import load_workbook, Workbook
 from openpyxl.styles import Font
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
