@@ -17,6 +17,8 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/auth" element={<AuthPage />} />
+          <Route path="/admin" element={<PlatformAdminLogin />} />
+          <Route path="/admin/dashboard" element={<PlatformAdminDashboard />} />
           <Route path="/onboarding" element={
             <ProtectedRoute>
               <OnboardingPage />
