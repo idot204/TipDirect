@@ -299,6 +299,62 @@ function PlatformAdminDashboard() {
               ))}
             </div>
           </TabsContent>
+
+          <TabsContent value="requests">
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold">Mode Change Requests</h2>
+              <p className="text-sm text-gray-600">Restaurants requesting to change their tipping mode</p>
+            </div>
+
+            {modeChangeRequests.length === 0 ? (
+              <Card className="rounded-xl">
+                <CardContent className="p-8 text-center">
+                  <p className="text-gray-500">No pending requests</p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-4">
+                {modeChangeRequests.map((req) => (
+                  <Card key={req.id} className="rounded-xl" data-testid={`request-${req.id}`}>
+                    <CardContent className="p-4">
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <h3 className="font-bold text-lg">{req.restaurant_name}</h3>
+                          <div className="flex items-center gap-4 mt-2 text-sm">
+                            <span className="px-3 py-1 bg-gray-100 rounded-full capitalize">{req.current_mode}</span>
+                            <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
+                            </svg>
+                            <span className="px-3 py-1 bg-amber-100 text-amber-800 rounded-full capitalize">{req.requested_mode}</span>
+                          </div>
+                          <p className="text-xs text-gray-500 mt-2">Requested: {formatDate(req.created_at)}</p>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button 
+                            size="sm" 
+                            variant="outline" 
+                            onClick={() => handleModeChangeRequest(req.id, 'reject')}
+                            className="rounded-full text-red-600 border-red-200 hover:bg-red-50"
+                            data-testid={`reject-${req.id}`}
+                          >
+                            Reject
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            onClick={() => handleModeChangeRequest(req.id, 'approve')}
+                            className="rounded-full bg-emerald-600 hover:bg-emerald-700"
+                            data-testid={`approve-${req.id}`}
+                          >
+                            Approve
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </TabsContent>
         </Tabs>
 
         <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
