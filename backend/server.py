@@ -268,6 +268,39 @@ async def update_my_restaurant(update: RestaurantUpdate, admin=Depends(get_curre
     return RestaurantResponse(**{k: v for k, v in restaurant.items() if k != "created_at"})
 
 
+async def send_email_notification(to_email: str, subject: str, body: str):
+    """Send email notification (configure SMTP settings in production)"""
+    try:
+        smtp_server = os.environ.get('SMTP_SERVER', 'smtp.gmail.com')
+        smtp_port = int(os.environ.get('SMTP_PORT', '587'))
+        smtp_user = os.environ.get('SMTP_USER', '')
+        smtp_password = os.environ.get('SMTP_PASSWORD', '')
+        
+        if not smtp_user or not smtp_password:
+            logger.warning("SMTP credentials not configured, skipping email")
+            return False
+        
+        message = MIMEMultipart()
+        message['From'] = smtp_user
+        message['To'] = to_email
+        message['Subject'] = subject
+        message.attach(MIMEText(body, 'html'))
+        
+        await aiosmtplib.send(
+            message,
+            hostname=smtp_server,
+            port=smtp_port,
+            username=smtp_user,
+            password=smtp_password,
+            start_tls=True
+        )
+        logger.info(f"Email sent successfully to {to_email}")
+        return True
+    except Exception as e:
+        logger.error(f"Failed to send email: {str(e)}")
+        return False
+
+
 @api_router.post("/staff", response_model=StaffResponse)
 async def create_staff(staff: StaffCreate, admin=Depends(get_current_admin)):
     if not admin.get("restaurant_id"):
@@ -280,10 +313,38 @@ async def create_staff(staff: StaffCreate, admin=Depends(get_current_admin)):
         "name": staff.name.strip(),
         "upi_id": staff.upi_id.strip(),
         "is_active": staff.is_active,
+        "photo_url": staff.photo_url,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     
     await db.staff.insert_one(staff_doc)
+    
+    # Send welcome email notification
+    restaurant = await db.restaurants.find_one({"id": admin["restaurant_id"]}, {"_id": 0})
+    if restaurant:
+        email_body = f"""
+        <html>
+        <body style="font-family: Arial, sans-serif;">
+            <h2 style="color: #047857;">Welcome to {restaurant['name']}!</h2>
+            <p>Hi {staff.name},</p>
+            <p>You've been added to the TipDirect system for <strong>{restaurant['name']}</strong>.</p>
+            <p>Guests can now tip you directly via UPI using our QR codes.</p>
+            <p>Your UPI ID registered: <strong>{staff.upi_id}</strong></p>
+            <br>
+            <p>Best regards,<br>TipDirect Team</p>
+        </body>
+        </html>
+        """
+        # Note: In production, get staff email from database or admin
+        # For now, send to admin email
+        admin_email = admin.get('email')
+        if admin_email:
+            asyncio.create_task(send_email_notification(
+                admin_email,
+                f"New Staff Added: {staff.name}",
+                email_body
+            ))
+    
     return StaffResponse(**{k: v for k, v in staff_doc.items() if k != "created_at"})
 
 @api_router.post("/staff/bulk")
