@@ -286,36 +286,47 @@ async def bulk_upload_staff(file: UploadFile = File(...), admin=Depends(get_curr
     if not file.filename.endswith(('.xlsx', '.xls')):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid file format. Please upload Excel file")
     
-    contents = await file.read()
-    wb = load_workbook(io.BytesIO(contents))
-    ws = wb.active
-    
-    staff_list = []
-    for row in ws.iter_rows(min_row=2, values_only=True):
-        if not row[0] or not row[1]:
-            continue
+    try:
+        contents = await file.read()
+        wb = load_workbook(io.BytesIO(contents), data_only=True)
+        ws = wb.active
         
-        name = str(row[0]).strip()
-        upi_id = str(row[1]).strip()
-        is_active = row[2] if len(row) > 2 and row[2] is not None else True
-        if isinstance(is_active, str):
-            is_active = is_active.lower() in ['true', 'yes', '1', 'active']
+        staff_list = []
+        for idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+            if not row or len(row) < 2:
+                continue
+            if not row[0] or not row[1]:
+                continue
+            
+            name = str(row[0]).strip()
+            upi_id = str(row[1]).strip()
+            
+            if not name or not upi_id:
+                continue
+            
+            is_active = row[2] if len(row) > 2 and row[2] is not None else True
+            if isinstance(is_active, str):
+                is_active = is_active.lower() in ['true', 'yes', '1', 'active']
+            
+            staff_id = str(uuid.uuid4())
+            staff_doc = {
+                "id": staff_id,
+                "restaurant_id": admin["restaurant_id"],
+                "name": name,
+                "upi_id": upi_id,
+                "is_active": bool(is_active),
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            staff_list.append(staff_doc)
         
-        staff_id = str(uuid.uuid4())
-        staff_doc = {
-            "id": staff_id,
-            "restaurant_id": admin["restaurant_id"],
-            "name": name,
-            "upi_id": upi_id,
-            "is_active": bool(is_active),
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-        staff_list.append(staff_doc)
+        if staff_list:
+            await db.staff.insert_many(staff_list)
+        
+        return {"message": f"Successfully uploaded {len(staff_list)} staff members", "count": len(staff_list)}
     
-    if staff_list:
-        await db.staff.insert_many(staff_list)
-    
-    return {"message": f"Successfully uploaded {len(staff_list)} staff members", "count": len(staff_list)}
+    except Exception as e:
+        logger.error(f"Error processing Excel file: {str(e)}")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Failed to process Excel file: {str(e)}")
 
 @api_router.get("/staff", response_model=List[StaffResponse])
 async def get_staff(admin=Depends(get_current_admin)):
