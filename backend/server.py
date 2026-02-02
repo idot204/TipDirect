@@ -287,6 +287,9 @@ async def create_restaurant(restaurant: RestaurantCreate, admin=Depends(get_curr
         "qr_code": qr_code,
         "tip_link": tip_link,
         "review_clicks_used": 0,
+        "plan_type": "freemium",
+        "review_click_limit": 100,
+        "enforce_review_limit": True,
         "admin_id": admin["id"],
         "created_at": datetime.now(timezone.utc).isoformat()
     }
