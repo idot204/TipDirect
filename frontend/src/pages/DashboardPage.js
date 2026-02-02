@@ -100,6 +100,87 @@ function DashboardPage() {
     }
   }
 
+  function printQR() {
+    const printContent = `
+      <html>
+        <head>
+          <title>Print QR Code - ${restaurant?.name}</title>
+          <style>
+            body {
+              font-family: Arial, sans-serif;
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: center;
+              min-height: 100vh;
+              margin: 0;
+              padding: 20px;
+            }
+            .container {
+              text-align: center;
+              max-width: 400px;
+            }
+            h1 {
+              color: #047857;
+              margin-bottom: 10px;
+            }
+            .qr-image {
+              width: 300px;
+              height: 300px;
+              margin: 20px 0;
+            }
+            .tip-link {
+              font-size: 18px;
+              font-weight: bold;
+              color: #047857;
+              padding: 15px 20px;
+              background-color: #d1fae5;
+              border-radius: 10px;
+              margin-top: 15px;
+            }
+            .tagline {
+              color: #666;
+              margin-top: 10px;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <h1>${restaurant?.name}</h1>
+            <p class="tagline">Scan to tip our amazing staff!</p>
+            <img src="${restaurant?.qr_code}" class="qr-image" alt="QR Code" />
+            <div class="tip-link">${restaurant?.tip_link || ''}</div>
+            <p style="margin-top: 20px; color: #888; font-size: 14px;">Powered by TipDirect</p>
+          </div>
+        </body>
+      </html>
+    `;
+    
+    const printWindow = window.open('', '_blank');
+    printWindow.document.write(printContent);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+      printWindow.close();
+    }, 250);
+  }
+
+  async function requestModeChange() {
+    const newMode = restaurant?.tipping_mode === 'pooled' ? 'individual' : 'pooled';
+    try {
+      await axios.post(`${API}/restaurant/mode-change-request`, 
+        { requested_mode: newMode },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      toast.success('Mode change request submitted! Awaiting admin approval.');
+      setShowModeChangeDialog(false);
+      loadData();
+    } catch (e) {
+      toast.error(e.response?.data?.detail || 'Failed to submit request');
+    }
+  }
+
   if (loading) return <div className="min-h-screen flex items-center justify-center"><div>Loading...</div></div>;
 
   const activeStaffCount = staff.filter(s => s.is_active).length;
