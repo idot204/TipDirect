@@ -10,7 +10,7 @@ import { Card } from '@/components/ui/card';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-// Default tip suggestions (no bill size selected)
+// Default tip suggestions
 const DEFAULT_TIP_AMOUNTS = [50, 100, 200, 300];
 
 // Bill size-based tip suggestions
@@ -22,18 +22,36 @@ const BILL_SIZE_TIP_AMOUNTS = {
 
 const GuestTipPage = () => {
   const { restaurantId, slug } = useParams();
+
   const [step, setStep] = useState('loading');
   const [restaurant, setRestaurant] = useState(null);
   const [staff, setStaff] = useState([]);
   const [selectedStaff, setSelectedStaff] = useState(null);
   const [billRange, setBillRange] = useState(null);
-  const [tipAmounts, setTipAmounts] = useState([]);
+  const [tipAmounts, setTipAmounts] = useState(DEFAULT_TIP_AMOUNTS);
   const [selectedAmount, setSelectedAmount] = useState(null);
   const [customAmount, setCustomAmount] = useState('');
-  // Use ref to store confirmed amount to prevent state timing issues
+
   const confirmedAmountRef = useRef(null);
   const [confirmedAmount, setConfirmedAmount] = useState(null);
 
+  /* ---------- RESTORE TIP AFTER RETURN FROM UPI ---------- */
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem('tipdirect_last_tip');
+      if (!saved) return;
+
+      const data = JSON.parse(saved);
+      if (data?.amount) {
+        confirmedAmountRef.current = Number(data.amount);
+        setConfirmedAmount(Number(data.amount));
+        setStep('confirmation');
+        if (data?.staff) setSelectedStaff(data.staff);
+      }
+    } catch {}
+  }, []);
+
+  /* ---------- FETCH RESTAURANT DATA ---------- */
   useEffect(() => {
     fetchRestaurantData();
     // eslint-disable-next-line
@@ -42,8 +60,7 @@ const GuestTipPage = () => {
   const fetchRestaurantData = async () => {
     try {
       let restaurantRes, staffRes;
-      
-      // Check if we're using slug or restaurant ID
+
       if (slug) {
         restaurantRes = await axios.get(`${API}/guest/slug/${slug}`);
         staffRes = await axios.get(`${API}/guest/${restaurantRes.data.id}/staff`);
@@ -57,28 +74,25 @@ const GuestTipPage = () => {
       setRestaurant(restaurantRes.data);
       setStaff(staffRes.data);
 
-      if (restaurantRes.data.tipping_mode === 'pooled') {
-        setStep('tip-selection');
-      } else {
-        setStep('server-selection');
-      }
-
-      // Set default tip amounts (no bill size selected)
-      setTipAmounts(DEFAULT_TIP_AMOUNTS);
-    } catch (error) {
+      setStep(
+        restaurantRes.data.tipping_mode === 'pooled'
+          ? 'tip-selection'
+          : 'server-selection'
+      );
+    } catch {
       toast.error('Restaurant not found');
       setStep('error');
     }
   };
 
+  /* ---------- BILL RANGE TOGGLE ---------- */
   const handleBillRangeSelect = (range) => {
-    // Toggle behavior: clicking same range again deselects it
     if (billRange === range) {
       setBillRange(null);
       setTipAmounts(DEFAULT_TIP_AMOUNTS);
     } else {
       setBillRange(range);
-      setTipAmounts(BILL_SIZE_TIP_AMOUNTS[range] || DEFAULT_TIP_AMOUNTS);
+      setTipAmounts(BILL_SIZE_TIP_AMOUNTS[range]);
     }
   };
 
@@ -87,234 +101,165 @@ const GuestTipPage = () => {
     setStep('tip-selection');
   };
 
+  /* ---------- UPI LINK + SAVE TIP ---------- */
   const generateUPILink = () => {
-    const amount = selectedAmount || parseFloat(customAmount);
+    const amount = selectedAmount ?? Number(customAmount);
     if (!amount || amount <= 0) {
       toast.error('Please select or enter a valid tip amount');
       return;
     }
 
-    // Store in ref immediately for reliable access
-    confirmedAmountRef.current = amount;
-    setConfirmedAmount(amount);
+    sessionStorage.setItem(
+      'tipdirect_last_tip',
+      JSON.stringify({
+        amount: Number(amount),
+        staff: selectedStaff
+          ? { id: selectedStaff.id, name: selectedStaff.name, upi_id: selectedStaff.upi_id }
+          : null
+      })
+    );
+
+    confirmedAmountRef.current = Number(amount);
+    setConfirmedAmount(Number(amount));
+    setStep('confirmation');
 
     let upiId, name;
     if (restaurant.tipping_mode === 'pooled') {
       upiId = restaurant.pooled_upi;
       name = restaurant.name;
     } else {
-      upiId = selectedStaff.upi_id;
-      name = selectedStaff.name;
+      upiId = selectedStaff?.upi_id;
+      name = selectedStaff?.name;
     }
 
-    const upiLink = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(name)}&am=${amount}&cu=INR&tn=${encodeURIComponent('Tip via TipDirect')}`;
-    
+    if (!upiId) {
+      toast.error('UPI not configured');
+      return;
+    }
+
+    const upiLink = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(
+      name
+    )}&am=${Number(amount)}&cu=INR&tn=${encodeURIComponent('Tip via TipDirect')}`;
+
     window.location.href = upiLink;
-    
-    setTimeout(() => {
-      setStep('confirmation');
-    }, 2000);
   };
 
+  /* ---------- CONFIRM TIP ---------- */
   const handleTipConfirmation = async () => {
-    // Use ref as fallback for confirmed amount
-    const tipAmount = confirmedAmount || confirmedAmountRef.current;
+    const tipAmount =
+      confirmedAmount ||
+      confirmedAmountRef.current ||
+      Number(JSON.parse(sessionStorage.getItem('tipdirect_last_tip') || '{}')?.amount);
+
+    if (!tipAmount) {
+      toast.error('Tip amount missing');
+      return;
+    }
+
     try {
       await axios.post(`${API}/guest/${restaurant.id}/tip`, {
         staff_id: selectedStaff?.id,
         amount: tipAmount
       });
-      
+
       if (restaurant?.review_clicks_available && restaurant?.google_review_link) {
-        try {
-          await axios.post(`${API}/guest/${restaurant.id}/review-click`);
-          window.open(restaurant.google_review_link, '_blank');
-        } catch (error) {
-          console.error('Failed to track review click');
-        }
+        await axios.post(`${API}/guest/${restaurant.id}/review-click`);
+        window.open(restaurant.google_review_link, '_blank');
       }
-      
+
       setStep('thank-you');
-    } catch (error) {
+    } catch {
       toast.error('Failed to record tip');
     }
   };
-  
-  // Get display amount using state or ref fallback
-  const getDisplayAmount = () => {
-    return confirmedAmount || confirmedAmountRef.current || 0;
-  };
 
-  if (step === 'loading') {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-xl">Loading...</div>
-      </div>
-    );
-  }
+  const displayAmount = confirmedAmount || confirmedAmountRef.current || 0;
 
-  if (step === 'error') {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-red-600 mb-2">Restaurant Not Found</h1>
-          <p className="text-gray-600">Please check the QR code and try again</p>
-        </div>
-      </div>
-    );
-  }
+  /* ---------- UI ---------- */
+
+  if (step === 'loading') return <div className="text-center mt-20">Loading…</div>;
+  if (step === 'error') return <div className="text-center mt-20">Invalid QR</div>;
 
   return (
     <div className="min-h-screen bg-gray-50 py-8 px-4">
       <div className="max-w-md mx-auto">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-emerald-700 mb-2" data-testid="restaurant-name">{restaurant?.name}</h1>
-          <p className="text-gray-600">Digital tipping. Real appreciation.</p>
-        </div>
+
+        <h1 className="text-3xl font-bold text-center text-emerald-700 mb-6">
+          {restaurant?.name}
+        </h1>
 
         {step === 'server-selection' && (
-          <div data-testid="server-selection-step">
-            <h2 className="text-2xl font-semibold text-center mb-6">Select Your Server</h2>
-            <div className="grid grid-cols-2 gap-4">
-              {staff.map((member) => (
-                <Card
-                  key={member.id}
-                  onClick={() => handleServerSelect(member)}
-                  className="p-6 cursor-pointer hover:shadow-lg transition-all hover:border-emerald-700 rounded-xl text-center active:scale-95"
-                  data-testid={`staff-card-${member.id}`}
-                >
-                  <div className="w-16 h-16 bg-emerald-100 rounded-full mx-auto mb-3 flex items-center justify-center">
-                    <span className="text-2xl font-bold text-emerald-700">{member.name.charAt(0)}</span>
-                  </div>
-                  <div className="font-semibold text-gray-900">{member.name}</div>
-                </Card>
-              ))}
-            </div>
+          <div className="grid grid-cols-2 gap-4">
+            {staff.map((s) => (
+              <Card key={s.id} onClick={() => handleServerSelect(s)} className="p-6 text-center cursor-pointer">
+                <div className="font-semibold">{s.name}</div>
+              </Card>
+            ))}
           </div>
         )}
 
         {step === 'tip-selection' && (
-          <div data-testid="tip-selection-step">
-            {restaurant.tipping_mode === 'pooled' ? (
-              <div className="bg-emerald-50 rounded-xl p-4 mb-6 text-center" data-testid="pooled-message">
-                <p className="text-emerald-700 font-medium">Tips are shared among the service team</p>
-              </div>
-            ) : (
-              <div className="bg-white rounded-xl p-4 mb-6 text-center shadow-sm" data-testid="selected-staff-info">
-                <p className="text-gray-600 text-sm">Tipping</p>
-                <p className="text-xl font-bold text-gray-900">{selectedStaff?.name}</p>
-              </div>
-            )}
-
-            <div className="mb-6">
-              <Label className="text-sm text-gray-600 mb-2 block">Approximate bill size (Optional)</Label>
-              <div className="grid grid-cols-3 gap-2">
-                <div 
-                  className={`border-2 rounded-lg p-3 text-center cursor-pointer transition-all ${billRange === 'under_2000' ? 'border-emerald-700 bg-emerald-50' : 'border-gray-200 hover:border-gray-300'}`} 
-                  onClick={() => handleBillRangeSelect('under_2000')} 
-                  data-testid="bill-range-under-2000"
+          <>
+            <Label>Approximate bill size (optional)</Label>
+            <div className="grid grid-cols-3 gap-2 my-4">
+              {['under_2000', 'between_2000_5000', 'above_5000'].map((r) => (
+                <div
+                  key={r}
+                  onClick={() => handleBillRangeSelect(r)}
+                  className={`border p-2 text-center cursor-pointer ${
+                    billRange === r ? 'border-emerald-700 bg-emerald-50' : ''
+                  }`}
                 >
-                  <span className="text-sm font-medium">Under ₹2,000</span>
+                  {r === 'under_2000' && 'Under ₹2,000'}
+                  {r === 'between_2000_5000' && '₹2,000–₹5,000'}
+                  {r === 'above_5000' && 'Above ₹5,000'}
                 </div>
-                <div 
-                  className={`border-2 rounded-lg p-3 text-center cursor-pointer transition-all ${billRange === 'between_2000_5000' ? 'border-emerald-700 bg-emerald-50' : 'border-gray-200 hover:border-gray-300'}`} 
-                  onClick={() => handleBillRangeSelect('between_2000_5000')} 
-                  data-testid="bill-range-2000-5000"
-                >
-                  <span className="text-sm font-medium">₹2,000-₹5,000</span>
-                </div>
-                <div 
-                  className={`border-2 rounded-lg p-3 text-center cursor-pointer transition-all ${billRange === 'above_5000' ? 'border-emerald-700 bg-emerald-50' : 'border-gray-200 hover:border-gray-300'}`} 
-                  onClick={() => handleBillRangeSelect('above_5000')} 
-                  data-testid="bill-range-above-5000"
-                >
-                  <span className="text-sm font-medium">Above ₹5,000</span>
-                </div>
-              </div>
+              ))}
             </div>
 
-            <h3 className="text-lg font-semibold mb-3">Select Tip Amount</h3>
             <div className="grid grid-cols-2 gap-3 mb-4">
-              {tipAmounts.map((amount) => (
+              {tipAmounts.map((amt) => (
                 <Button
-                  key={amount}
-                  onClick={() => { setSelectedAmount(amount); setCustomAmount(''); }}
-                  variant={selectedAmount === amount ? 'default' : 'outline'}
-                  className={`h-16 text-xl font-semibold rounded-xl transition-all ${selectedAmount === amount ? 'bg-emerald-700 text-white' : 'border-2 hover:border-emerald-700'}`}
-                  data-testid={`tip-amount-${amount}`}
+                  key={amt}
+                  variant={selectedAmount === amt ? 'default' : 'outline'}
+                  onClick={() => {
+                    setSelectedAmount(amt);
+                    setCustomAmount('');
+                  }}
                 >
-                  ₹{amount}
+                  ₹{amt}
                 </Button>
               ))}
             </div>
 
-            <div className="mb-6">
-              <Label htmlFor="custom-amount" className="text-sm font-medium mb-2 block">Custom Amount</Label>
-              <Input
-                id="custom-amount"
-                type="number"
-                data-testid="custom-amount-input"
-                placeholder="Enter custom amount"
-                value={customAmount}
-                onChange={(e) => { setCustomAmount(e.target.value); setSelectedAmount(null); }}
-                className="rounded-lg h-12 text-lg"
-              />
-            </div>
+            <Input
+              type="number"
+              placeholder="Custom amount"
+              value={customAmount}
+              onChange={(e) => {
+                setCustomAmount(e.target.value);
+                setSelectedAmount(null);
+              }}
+            />
 
-            <Button
-              onClick={generateUPILink}
-              className="w-full bg-emerald-700 hover:bg-emerald-800 text-white rounded-full py-6 text-lg font-semibold shadow-lg hover:shadow-xl transition-all active:scale-95"
-              data-testid="pay-via-upi-button"
-            >
+            <Button className="w-full mt-4" onClick={generateUPILink}>
               Pay via UPI
+            </Button>
+          </>
+        )}
+
+        {step === 'confirmation' && (
+          <div className="text-center">
+            <p className="text-2xl font-bold text-emerald-700">₹{displayAmount}</p>
+            <Button className="mt-4 w-full" onClick={handleTipConfirmation}>
+              I’ve completed the tip
             </Button>
           </div>
         )}
 
-        {step === 'confirmation' && (
-          <div className="text-center" data-testid="confirmation-step">
-            <div className="bg-white rounded-2xl p-8 shadow-lg">
-              <div className="w-20 h-20 bg-amber-100 rounded-full mx-auto mb-4 flex items-center justify-center">
-                <svg className="w-10 h-10 text-amber-600" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                </svg>
-              </div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">Complete Your Tip</h2>
-              
-              <div className="my-6 p-4 bg-gray-50 rounded-xl">
-                <p className="text-sm text-gray-600 mb-1">Tip Amount</p>
-                <p className="text-3xl font-bold text-emerald-700" data-testid="confirmed-tip-amount">₹{getDisplayAmount()}</p>
-                {restaurant.tipping_mode === 'individual' && selectedStaff && (
-                  <p className="text-sm text-gray-600 mt-2">To: {selectedStaff.name}</p>
-                )}
-              </div>
-              
-              <p className="text-gray-600 mb-6">Please complete the payment in your UPI app</p>
-              <Button
-                onClick={handleTipConfirmation}
-                className="w-full bg-emerald-700 hover:bg-emerald-800 text-white rounded-full py-6 text-lg font-semibold"
-                data-testid="confirm-tip-button"
-              >
-                I've Completed the Tip
-              </Button>
-            </div>
-          </div>
-        )}
-
         {step === 'thank-you' && (
-          <div className="text-center" data-testid="thank-you-step">
-            <div className="bg-white rounded-2xl p-8 shadow-lg">
-              <div className="w-20 h-20 bg-emerald-100 rounded-full mx-auto mb-4 flex items-center justify-center">
-                <svg className="w-10 h-10 text-emerald-700" fill="currentColor" viewBox="0 0 20 20">
-                  <path d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" />
-                </svg>
-              </div>
-              <h2 className="text-3xl font-bold text-gray-900 mb-2">Thank You!</h2>
-              <p className="text-gray-600 text-lg">Your tip means a lot to {restaurant.tipping_mode === 'pooled' ? 'our team' : 'us'}</p>
-              {restaurant?.review_clicks_available && restaurant?.google_review_link && (
-                <p className="text-sm text-gray-500 mt-4">We've opened Google Reviews in a new tab. Your feedback helps us grow!</p>
-              )}
-            </div>
+          <div className="text-center text-xl font-semibold">
+            Thank you for tipping 🙏
           </div>
         )}
       </div>
