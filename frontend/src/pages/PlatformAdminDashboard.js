@@ -8,15 +8,20 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
 function PlatformAdminDashboard() {
   const [restaurants, setRestaurants] = useState([]);
+  const [insights, setInsights] = useState(null);
+  const [restaurantInsights, setRestaurantInsights] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
-  const [editingRestaurant, setEditingRestaurant] = useState(null);
+  const [editingPlan, setEditingPlan] = useState(null);
+  const [filterNearLimit, setFilterNearLimit] = useState(false);
   const [newRestaurant, setNewRestaurant] = useState({
     name: '',
     category: 'casual',
@@ -32,18 +37,22 @@ function PlatformAdminDashboard() {
       navigate('/admin');
       return;
     }
-    fetchRestaurants();
+    fetchData();
     // eslint-disable-next-line
   }, []);
 
-  const fetchRestaurants = async () => {
+  const fetchData = async () => {
     try {
-      const response = await axios.get(`${API}/platform-admin/restaurants`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setRestaurants(response.data);
+      const [restaurantsRes, insightsRes, restaurantInsightsRes] = await Promise.all([
+        axios.get(`${API}/platform-admin/restaurants`, { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get(`${API}/platform-admin/insights`, { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get(`${API}/platform-admin/restaurants/insights`, { headers: { Authorization: `Bearer ${token}` } })
+      ]);
+      setRestaurants(restaurantsRes.data);
+      setInsights(insightsRes.data);
+      setRestaurantInsights(restaurantInsightsRes.data);
     } catch (error) {
-      toast.error('Failed to load restaurants');
+      toast.error('Failed to load data');
     } finally {
       setLoading(false);
     }
@@ -60,199 +69,201 @@ function PlatformAdminDashboard() {
       await axios.post(`${API}/platform-admin/restaurants`, newRestaurant, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      toast.success('Restaurant created successfully');
+      toast.success('Restaurant created');
       setShowCreateDialog(false);
-      setNewRestaurant({
-        name: '',
-        category: 'casual',
-        tipping_mode: 'individual',
-        pooled_upi: '',
-        google_review_link: ''
-      });
-      fetchRestaurants();
+      setNewRestaurant({ name: '', category: 'casual', tipping_mode: 'individual', pooled_upi: '', google_review_link: '' });
+      fetchData();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to create restaurant');
+      toast.error(error.response?.data?.detail || 'Failed to create');
     }
   };
 
-  const handleUpdateRestaurant = async (restaurantId, updates) => {
+  const handleUpdatePlan = async () => {
     try {
-      await axios.put(`${API}/platform-admin/restaurants/${restaurantId}`, updates, {
+      await axios.put(`${API}/platform-admin/restaurants/${editingPlan.id}`, {
+        plan_type: editingPlan.plan_type,
+        review_click_limit: parseInt(editingPlan.review_click_limit),
+        enforce_review_limit: editingPlan.enforce_review_limit
+      }, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      toast.success('Restaurant updated');
-      setEditingRestaurant(null);
-      fetchRestaurants();
+      toast.success('Plan updated');
+      setEditingPlan(null);
+      fetchData();
     } catch (error) {
       toast.error('Update failed');
     }
   };
 
   const handleToggleActive = async (restaurantId, currentStatus) => {
-    await handleUpdateRestaurant(restaurantId, { is_active: !currentStatus });
+    try {
+      await axios.put(`${API}/platform-admin/restaurants/${restaurantId}`, { is_active: !currentStatus }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      toast.success('Updated');
+      fetchData();
+    } catch (error) {
+      toast.error('Failed');
+    }
   };
 
-  if (loading) {
-    return <div className="min-h-screen flex items-center justify-center"><div>Loading...</div></div>;
-  }
+  const filteredInsights = filterNearLimit 
+    ? restaurantInsights.filter(r => r.usage_percentage >= 80)
+    : restaurantInsights;
+
+  if (loading) return <div className="min-h-screen flex items-center justify-center"><div>Loading...</div></div>;
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white border-b border-gray-200 px-8 py-4">
+      <nav className="bg-white border-b px-8 py-4">
         <div className="flex items-center justify-between max-w-7xl mx-auto">
           <div>
             <h1 className="text-2xl font-bold text-amber-600">Platform Admin</h1>
             <p className="text-sm text-gray-600">TipDirect Management Console</p>
           </div>
-          <Button onClick={handleLogout} variant="outline" className="rounded-full" data-testid="admin-logout-button">
-            Logout
-          </Button>
+          <Button onClick={handleLogout} variant="outline" className="rounded-full" data-testid="admin-logout">Logout</Button>
         </div>
       </nav>
 
       <div className="max-w-7xl mx-auto p-8">
-        <div className="flex justify-between items-center mb-8">
-          <div>
-            <h2 className="text-3xl font-bold text-gray-900">All Restaurants</h2>
-            <p className="text-gray-600 mt-1">{restaurants.length} restaurant(s) registered</p>
-          </div>
-          <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-            <DialogTrigger asChild>
-              <Button className="bg-amber-600 hover:bg-amber-700 text-white rounded-full" data-testid="create-restaurant-button">
-                + Create Restaurant
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-md">
-              <DialogHeader>
-                <DialogTitle>Create New Restaurant</DialogTitle>
-              </DialogHeader>
-              <div className="space-y-4 py-4">
-                <div>
-                  <Label>Restaurant Name</Label>
-                  <Input
-                    value={newRestaurant.name}
-                    onChange={(e) => setNewRestaurant({ ...newRestaurant, name: e.target.value })}
-                    placeholder="Enter name"
-                    className="rounded-lg mt-1"
-                    data-testid="new-restaurant-name"
-                  />
-                </div>
-                <div>
-                  <Label>Category</Label>
-                  <Select value={newRestaurant.category} onValueChange={(val) => setNewRestaurant({ ...newRestaurant, category: val })}>
-                    <SelectTrigger className="rounded-lg mt-1" data-testid="new-restaurant-category">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="casual">Casual</SelectItem>
-                      <SelectItem value="midrange">Mid-range</SelectItem>
-                      <SelectItem value="premium">Premium</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label>Tipping Mode</Label>
-                  <Select value={newRestaurant.tipping_mode} onValueChange={(val) => setNewRestaurant({ ...newRestaurant, tipping_mode: val })}>
-                    <SelectTrigger className="rounded-lg mt-1" data-testid="new-restaurant-mode">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="individual">Individual</SelectItem>
-                      <SelectItem value="pooled">Pooled</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                {newRestaurant.tipping_mode === 'pooled' && (
-                  <div>
-                    <Label>Pooled UPI ID</Label>
-                    <Input
-                      value={newRestaurant.pooled_upi}
-                      onChange={(e) => setNewRestaurant({ ...newRestaurant, pooled_upi: e.target.value })}
-                      placeholder="restaurant@upi"
-                      className="rounded-lg mt-1"
-                      data-testid="new-restaurant-upi"
-                    />
-                  </div>
-                )}
-                <div>
-                  <Label>Google Review Link (Optional)</Label>
-                  <Input
-                    value={newRestaurant.google_review_link}
-                    onChange={(e) => setNewRestaurant({ ...newRestaurant, google_review_link: e.target.value })}
-                    placeholder="https://g.page/r/..."
-                    className="rounded-lg mt-1"
-                    data-testid="new-restaurant-review"
-                  />
-                </div>
-                <Button onClick={handleCreateRestaurant} className="w-full bg-amber-600 hover:bg-amber-700 text-white rounded-full" data-testid="submit-create-restaurant">
-                  Create Restaurant
-                </Button>
+        <Tabs defaultValue="insights" className="space-y-6">
+          <TabsList className="bg-white border rounded-full p-1">
+            <TabsTrigger value="insights" className="rounded-full" data-testid="tab-insights">Insights</TabsTrigger>
+            <TabsTrigger value="restaurants" className="rounded-full" data-testid="tab-restaurants">Restaurants</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="insights">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+              <Card className="rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 text-white">
+                <CardHeader><CardTitle className="text-sm font-medium opacity-90">Total Tips</CardTitle></CardHeader>
+                <CardContent><div className="text-3xl font-bold" data-testid="global-tips">{insights?.total_tips_count || 0}</div></CardContent>
+              </Card>
+              <Card className="rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white">
+                <CardHeader><CardTitle className="text-sm font-medium opacity-90">Review Clicks</CardTitle></CardHeader>
+                <CardContent><div className="text-3xl font-bold" data-testid="global-review-clicks">{insights?.total_review_clicks || 0}</div></CardContent>
+              </Card>
+              <Card className="rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+                <CardHeader><CardTitle className="text-sm font-medium opacity-90">Active Restaurants</CardTitle></CardHeader>
+                <CardContent><div className="text-3xl font-bold" data-testid="global-active-restaurants">{insights?.active_restaurants || 0}</div></CardContent>
+              </Card>
+              <Card className="rounded-xl bg-gradient-to-br from-purple-500 to-purple-600 text-white">
+                <CardHeader><CardTitle className="text-sm font-medium opacity-90">Total Restaurants</CardTitle></CardHeader>
+                <CardContent><div className="text-3xl font-bold" data-testid="global-total-restaurants">{insights?.total_restaurants || 0}</div></CardContent>
+              </Card>
+            </div>
+
+            <div className="flex justify-between items-center mb-4">
+              <div>
+                <h2 className="text-2xl font-bold">Restaurant Insights</h2>
+                <p className="text-sm text-gray-600">Detailed usage per restaurant</p>
               </div>
-            </DialogContent>
-          </Dialog>
-        </div>
+              <div className="flex items-center gap-2">
+                <Switch checked={filterNearLimit} onCheckedChange={setFilterNearLimit} data-testid="filter-near-limit" />
+                <Label>Show only >80% usage</Label>
+              </div>
+            </div>
 
-        <div className="grid grid-cols-1 gap-4">
-          {restaurants.map((restaurant) => (
-            <Card key={restaurant.id} className="rounded-xl" data-testid={`restaurant-card-${restaurant.id}`}>
-              <CardContent className="p-6">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <h3 className="text-xl font-bold text-gray-900">{restaurant.name}</h3>
-                      <span className={`text-xs px-3 py-1 rounded-full ${restaurant.is_active !== false ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                        {restaurant.is_active !== false ? 'Active' : 'Inactive'}
-                      </span>
+            <div className="space-y-3">
+              {filteredInsights.map((r) => (
+                <Card key={r.id} className="rounded-xl" data-testid={`insight-${r.id}`}>
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-2">
+                          <h3 className="font-bold text-lg">{r.name}</h3>
+                          <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-700 capitalize">{r.plan_type}</span>
+                          {r.usage_percentage >= 80 && (
+                            <span className={`text-xs px-2 py-1 rounded-full ${r.usage_percentage >= 100 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>
+                              {r.usage_percentage >= 100 ? 'Limit Reached' : 'Near Limit'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-4 gap-4 text-sm">
+                          <div><span className="text-gray-600">Tips:</span> <span className="font-semibold">{r.tips_count}</span></div>
+                          <div><span className="text-gray-600">Staff:</span> <span className="font-semibold">{r.active_staff_count}</span></div>
+                          <div><span className="text-gray-600">Review Usage:</span> <span className="font-semibold">{r.review_clicks_used}/{r.review_click_limit}</span></div>
+                          <div><span className="text-gray-600">Usage:</span> <span className={`font-semibold ${r.usage_percentage >= 100 ? 'text-red-600' : r.usage_percentage >= 80 ? 'text-amber-600' : 'text-emerald-600'}`}>{r.usage_percentage}%</span></div>
+                        </div>
+                        <div className="mt-2 w-full bg-gray-200 rounded-full h-2">
+                          <div className={`h-2 rounded-full ${r.usage_percentage >= 100 ? 'bg-red-600' : r.usage_percentage >= 80 ? 'bg-amber-500' : 'bg-emerald-600'}`} style={{ width: `${Math.min(r.usage_percentage, 100)}%` }}></div>
+                        </div>
+                      </div>
+                      <Button size="sm" onClick={() => setEditingPlan({
+                        id: r.id,
+                        name: r.name,
+                        plan_type: r.plan_type,
+                        review_click_limit: r.review_click_limit,
+                        enforce_review_limit: r.enforce_review_limit
+                      })} className="ml-4 bg-amber-600 hover:bg-amber-700 rounded-full" data-testid={`edit-plan-${r.id}`}>Edit Plan</Button>
                     </div>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
-                      <div>
-                        <p className="text-xs text-gray-500">Category</p>
-                        <p className="text-sm font-semibold capitalize">{restaurant.category}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500">Tipping Mode</p>
-                        <p className="text-sm font-semibold capitalize">{restaurant.tipping_mode}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500">Total Tips</p>
-                        <p className="text-sm font-semibold">{restaurant.tips_count || 0}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500">Review Clicks</p>
-                        <p className="text-sm font-semibold">{restaurant.review_clicks_used || 0} / 100</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500">Active Staff</p>
-                        <p className="text-sm font-semibold">{restaurant.active_staff_count || 0}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500">Created</p>
-                        <p className="text-sm font-semibold">{new Date(restaurant.created_at).toLocaleDateString()}</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleToggleActive(restaurant.id, restaurant.is_active !== false)}
-                      className="rounded-full"
-                      data-testid={`toggle-restaurant-${restaurant.id}`}
-                    >
-                      {restaurant.is_active !== false ? 'Deactivate' : 'Activate'}
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </TabsContent>
 
-        {restaurants.length === 0 && (
-          <div className="text-center py-12">
-            <p className="text-gray-500">No restaurants yet. Create one to get started.</p>
-          </div>
-        )}
+          <TabsContent value="restaurants">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold">All Restaurants</h2>
+              <Button onClick={() => setShowCreateDialog(true)} className="bg-amber-600 hover:bg-amber-700 rounded-full" data-testid="create-restaurant">+ Create Restaurant</Button>
+            </div>
+
+            <div className="grid gap-4">
+              {restaurants.map((r) => (
+                <Card key={r.id} className="rounded-xl" data-testid={`restaurant-${r.id}`}>
+                  <CardContent className="p-4">
+                    <div className="flex justify-between items-start">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <h3 className="font-bold">{r.name}</h3>
+                          <span className={`text-xs px-2 py-1 rounded-full ${r.is_active !== false ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{r.is_active !== false ? 'Active' : 'Inactive'}</span>
+                        </div>
+                        <div className="grid grid-cols-5 gap-3 text-sm mt-2">
+                          <div><span className="text-gray-600">Category:</span> <span className="font-semibold capitalize">{r.category}</span></div>
+                          <div><span className="text-gray-600">Mode:</span> <span className="font-semibold capitalize">{r.tipping_mode}</span></div>
+                          <div><span className="text-gray-600">Tips:</span> <span className="font-semibold">{r.tips_count || 0}</span></div>
+                          <div><span className="text-gray-600">Reviews:</span> <span className="font-semibold">{r.review_clicks_used || 0}/{r.review_click_limit || 100}</span></div>
+                          <div><span className="text-gray-600">Staff:</span> <span className="font-semibold">{r.active_staff_count || 0}</span></div>
+                        </div>
+                      </div>
+                      <Button size="sm" variant="outline" onClick={() => handleToggleActive(r.id, r.is_active !== false)} className="rounded-full" data-testid={`toggle-${r.id}`}>
+                        {r.is_active !== false ? 'Deactivate' : 'Activate'}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+          <DialogContent className="max-w-md">
+            <DialogHeader><DialogTitle>Create New Restaurant</DialogTitle></DialogHeader>
+            <div className="space-y-4 py-4">
+              <div><Label>Name</Label><Input value={newRestaurant.name} onChange={(e) => setNewRestaurant({ ...newRestaurant, name: e.target.value })} className="mt-1" data-testid="new-name" /></div>
+              <div><Label>Category</Label><Select value={newRestaurant.category} onValueChange={(val) => setNewRestaurant({ ...newRestaurant, category: val })}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="casual">Casual</SelectItem><SelectItem value="midrange">Mid-range</SelectItem><SelectItem value="premium">Premium</SelectItem></SelectContent></Select></div>
+              <div><Label>Tipping Mode</Label><Select value={newRestaurant.tipping_mode} onValueChange={(val) => setNewRestaurant({ ...newRestaurant, tipping_mode: val })}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="individual">Individual</SelectItem><SelectItem value="pooled">Pooled</SelectItem></SelectContent></Select></div>
+              {newRestaurant.tipping_mode === 'pooled' && <div><Label>Pooled UPI</Label><Input value={newRestaurant.pooled_upi} onChange={(e) => setNewRestaurant({ ...newRestaurant, pooled_upi: e.target.value })} className="mt-1" data-testid="new-upi" /></div>}
+              <div><Label>Google Review Link</Label><Input value={newRestaurant.google_review_link} onChange={(e) => setNewRestaurant({ ...newRestaurant, google_review_link: e.target.value })} className="mt-1" data-testid="new-review" /></div>
+              <Button onClick={handleCreateRestaurant} className="w-full bg-amber-600 hover:bg-amber-700 rounded-full" data-testid="submit-create">Create</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!editingPlan} onOpenChange={() => setEditingPlan(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader><DialogTitle>Edit Plan: {editingPlan?.name}</DialogTitle></DialogHeader>
+            {editingPlan && (
+              <div className="space-y-4 py-4">
+                <div><Label>Plan Type</Label><Select value={editingPlan.plan_type} onValueChange={(val) => setEditingPlan({ ...editingPlan, plan_type: val })}><SelectTrigger className="mt-1" data-testid="edit-plan-type"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="freemium">Freemium</SelectItem><SelectItem value="paid">Paid</SelectItem><SelectItem value="pilot">Pilot</SelectItem></SelectContent></Select></div>
+                <div><Label>Review Click Limit</Label><Input type="number" value={editingPlan.review_click_limit} onChange={(e) => setEditingPlan({ ...editingPlan, review_click_limit: e.target.value })} className="mt-1" data-testid="edit-limit" /></div>
+                <div className="flex items-center gap-2"><Switch checked={editingPlan.enforce_review_limit} onCheckedChange={(val) => setEditingPlan({ ...editingPlan, enforce_review_limit: val })} data-testid="edit-enforce" /><Label>Enforce Review Limit</Label></div>
+                <Button onClick={handleUpdatePlan} className="w-full bg-amber-600 hover:bg-amber-700 rounded-full" data-testid="submit-plan">Update Plan</Button>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
