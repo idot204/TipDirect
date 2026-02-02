@@ -42,9 +42,11 @@ const GuestTipPage = () => {
   const [tipAmounts, setTipAmounts] = useState([]);
   const [selectedAmount, setSelectedAmount] = useState(null);
   const [customAmount, setCustomAmount] = useState('');
+  const [confirmedAmount, setConfirmedAmount] = useState(null);
 
   useEffect(() => {
     fetchRestaurantData();
+    // eslint-disable-next-line
   }, [restaurantId]);
 
   const fetchRestaurantData = async () => {
@@ -101,6 +103,8 @@ const GuestTipPage = () => {
       return;
     }
 
+    setConfirmedAmount(amount);
+
     let upiId, name;
     if (restaurant.tipping_mode === 'pooled') {
       upiId = restaurant.pooled_upi;
@@ -123,10 +127,9 @@ const GuestTipPage = () => {
     try {
       await axios.post(`${API}/guest/${restaurantId}/tip`, {
         staff_id: selectedStaff?.id,
-        amount: selectedAmount || parseFloat(customAmount)
+        amount: confirmedAmount
       });
       
-      // Track review click and open Google review if available
       if (restaurant?.review_clicks_available && restaurant?.google_review_link) {
         try {
           await axios.post(`${API}/guest/${restaurantId}/review-click`);
@@ -278,7 +281,7 @@ const GuestTipPage = () => {
               
               <div className="my-6 p-4 bg-gray-50 rounded-xl">
                 <p className="text-sm text-gray-600 mb-1">Tip Amount</p>
-                <p className="text-3xl font-bold text-emerald-700">₹{selectedAmount || customAmount}</p>
+                <p className="text-3xl font-bold text-emerald-700" data-testid="confirmed-tip-amount">₹{confirmedAmount}</p>
                 {restaurant.tipping_mode === 'individual' && selectedStaff && (
                   <p className="text-sm text-gray-600 mt-2">To: {selectedStaff.name}</p>
                 )}
