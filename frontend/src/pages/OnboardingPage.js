@@ -372,7 +372,7 @@ const OnboardingPage = () => {
                         )}
 
                         <button
-                          onClick={() => { setStaffInputMethod(null); setManualStaff([]); setNewStaffRow({ name: '', upi_id: '', is_active: true }); }}
+                          onClick={() => { setStaffInputMethod(null); setManualStaff([]); setNewStaffRow({ name: '', upi_id: '', is_active: true, photo_url: '' }); }}
                           className="text-sm text-gray-600 hover:text-gray-900"
                           data-testid="change-staff-input-method"
                         >
