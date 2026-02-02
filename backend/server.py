@@ -657,13 +657,18 @@ async def track_review_click(restaurant_id: str):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Restaurant not found")
     
     current_clicks = restaurant.get("review_clicks_used", 0)
-    if current_clicks < 100:
+    review_click_limit = restaurant.get("review_click_limit", 100)
+    enforce_limit = restaurant.get("enforce_review_limit", True)
+    
+    # Only increment if under limit or enforcement is off
+    if not enforce_limit or current_clicks < review_click_limit:
         await db.restaurants.update_one(
             {"id": restaurant_id},
             {"$inc": {"review_clicks_used": 1}}
         )
+        return {"message": "Review click tracked"}
     
-    return {"message": "Review click tracked"}
+    return {"message": "Review click limit reached"}
 
 
 @api_router.get("/dashboard/stats", response_model=DashboardStats)
