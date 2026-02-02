@@ -826,18 +826,28 @@ async def get_restaurant_insights(admin=Depends(get_platform_admin)):
 
 @api_router.get("/platform-admin/restaurants")
 async def get_all_restaurants(admin=Depends(get_platform_admin)):
-    restaurants = await db.restaurants.find({}, {"_id": 0}).to_list(1000)
+    # Sort by created_at descending (newest first)
+    restaurants = await db.restaurants.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
     
     result = []
     for restaurant in restaurants:
         tips_count = await db.tips.count_documents({"restaurant_id": restaurant["id"]})
         active_staff_count = await db.staff.count_documents({"restaurant_id": restaurant["id"], "is_active": True})
         
+        # Get last tip date
+        last_tip = await db.tips.find_one(
+            {"restaurant_id": restaurant["id"]},
+            {"_id": 0}
+        )
+        last_tip_date = last_tip.get("timestamp") if last_tip else None
+        
         restaurant["tips_count"] = tips_count
         restaurant["active_staff_count"] = active_staff_count
         restaurant["plan_type"] = restaurant.get("plan_type", "freemium")
         restaurant["review_click_limit"] = restaurant.get("review_click_limit", 100)
         restaurant["enforce_review_limit"] = restaurant.get("enforce_review_limit", True)
+        restaurant["mode_change_used"] = restaurant.get("mode_change_used", False)
+        restaurant["last_tip_date"] = last_tip_date
         result.append(restaurant)
     
     return result
