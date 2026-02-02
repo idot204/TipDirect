@@ -317,28 +317,39 @@ const OnboardingPage = () => {
                     ) : (
                       <div className="space-y-4">
                         <div className="bg-gray-50 rounded-lg p-4 border">
-                          <div className="grid grid-cols-12 gap-2 mb-2">
-                            <Input
-                              placeholder="Full Name"
-                              data-testid="manual-staff-name"
-                              value={newStaffRow.name}
-                              onChange={(e) => setNewStaffRow({ ...newStaffRow, name: e.target.value })}
-                              className="col-span-5 rounded-lg"
-                            />
-                            <Input
-                              placeholder="UPI ID"
-                              data-testid="manual-staff-upi"
-                              value={newStaffRow.upi_id}
-                              onChange={(e) => setNewStaffRow({ ...newStaffRow, upi_id: e.target.value })}
-                              className="col-span-5 rounded-lg"
-                            />
-                            <Button
-                              onClick={handleAddManualStaff}
-                              className="col-span-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg"
-                              data-testid="add-manual-staff-button"
-                            >
-                              Add
-                            </Button>
+                          <div className="space-y-3">
+                            <div className="grid grid-cols-2 gap-2">
+                              <Input
+                                placeholder="Full Name"
+                                data-testid="manual-staff-name"
+                                value={newStaffRow.name}
+                                onChange={(e) => setNewStaffRow({ ...newStaffRow, name: e.target.value })}
+                                className="rounded-lg"
+                              />
+                              <Input
+                                placeholder="UPI ID"
+                                data-testid="manual-staff-upi"
+                                value={newStaffRow.upi_id}
+                                onChange={(e) => setNewStaffRow({ ...newStaffRow, upi_id: e.target.value })}
+                                className="rounded-lg"
+                              />
+                            </div>
+                            <div className="flex gap-2">
+                              <Input
+                                placeholder="Photo URL (Optional)"
+                                data-testid="manual-staff-photo"
+                                value={newStaffRow.photo_url}
+                                onChange={(e) => setNewStaffRow({ ...newStaffRow, photo_url: e.target.value })}
+                                className="rounded-lg flex-1"
+                              />
+                              <Button
+                                onClick={handleAddManualStaff}
+                                className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg px-6"
+                                data-testid="add-manual-staff-button"
+                              >
+                                Add
+                              </Button>
+                            </div>
                           </div>
                         </div>
 
