@@ -303,10 +303,20 @@ function DashboardPage() {
             <Card className="rounded-xl">
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>Staff Management</CardTitle>
-                <div>
-                  <input type="file" id="bulk-upload" accept=".xlsx,.xls" onChange={handleBulkUpload} className="hidden" data-testid="bulk-upload-input" />
-                  <Button onClick={() => document.getElementById('bulk-upload').click()} variant="outline" className="rounded-full" data-testid="bulk-upload-button">Upload Excel</Button>
-                </div>
+                {restaurant?.tipping_mode === 'individual' && (
+                  <div className="flex gap-2">
+                    <Button 
+                      onClick={() => window.open(`${API}/staff/sample-excel`, '_blank')} 
+                      variant="ghost" 
+                      className="rounded-full text-sm"
+                      data-testid="download-sample-button"
+                    >
+                      Download Sample
+                    </Button>
+                    <input type="file" id="bulk-upload" accept=".xlsx,.xls" onChange={handleBulkUpload} className="hidden" data-testid="bulk-upload-input" />
+                    <Button onClick={() => document.getElementById('bulk-upload').click()} variant="outline" className="rounded-full" data-testid="bulk-upload-button">Upload Excel</Button>
+                  </div>
+                )}
               </CardHeader>
               <CardContent>
                 {restaurant?.tipping_mode === 'individual' ? (
@@ -320,10 +330,43 @@ function DashboardPage() {
                   </>
                 ) : (
                   <div className="text-center py-8 text-gray-600" data-testid="pooled-mode-message">
-                    Staff management not needed for pooled tipping mode.
+                    <p className="mb-2">Staff management not available for pooled tipping mode.</p>
                     <div className="mt-2 text-sm">Pooled UPI: <span className="font-semibold">{restaurant?.pooled_upi}</span></div>
                   </div>
                 )}
+                
+                {/* Mode Change Section */}
+                <div className="mt-6 pt-6 border-t">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-semibold text-gray-900">Tipping Mode</h4>
+                      <p className="text-sm text-gray-600">
+                        Current: <span className="font-medium capitalize">{restaurant?.tipping_mode}</span>
+                      </p>
+                    </div>
+                    {restaurant?.mode_change_used ? (
+                      <div className="text-sm text-gray-500 bg-gray-100 px-3 py-2 rounded-lg" data-testid="mode-change-used">
+                        Mode change already used
+                      </div>
+                    ) : modeChangeRequest?.status === 'pending' ? (
+                      <div className="text-sm text-amber-600 bg-amber-50 px-3 py-2 rounded-lg" data-testid="mode-change-pending">
+                        Request pending approval
+                      </div>
+                    ) : (
+                      <Button 
+                        onClick={() => setShowModeChangeDialog(true)}
+                        variant="outline"
+                        className="rounded-full"
+                        data-testid="request-mode-change-button"
+                      >
+                        Request Mode Change
+                      </Button>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">
+                    Note: Tipping mode can only be changed once. This requires platform admin approval.
+                  </p>
+                </div>
               </CardContent>
             </Card>
           </div>
