@@ -892,6 +892,277 @@ async def update_restaurant_as_admin(restaurant_id: str, update: RestaurantUpdat
     return restaurant
 
 
+# Mode Change Request Endpoints
+@api_router.post("/restaurant/mode-change-request")
+async def create_mode_change_request(request: ModeChangeRequestCreate, admin=Depends(get_current_admin)):
+    """Restaurant admin requests to change tipping mode"""
+    if not admin.get("restaurant_id"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No restaurant found")
+    
+    restaurant = await db.restaurants.find_one({"id": admin["restaurant_id"]}, {"_id": 0})
+    if not restaurant:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Restaurant not found")
+    
+    # Check if mode change was already used
+    if restaurant.get("mode_change_used", False):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mode change can only be used once. Please contact support.")
+    
+    # Check if there's already a pending request
+    existing_request = await db.mode_change_requests.find_one({
+        "restaurant_id": admin["restaurant_id"],
+        "status": "pending"
+    }, {"_id": 0})
+    
+    if existing_request:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You already have a pending mode change request")
+    
+    # Validate the requested mode is different
+    if restaurant["tipping_mode"] == request.requested_mode:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Requested mode is same as current mode")
+    
+    request_id = str(uuid.uuid4())
+    request_doc = {
+        "id": request_id,
+        "restaurant_id": admin["restaurant_id"],
+        "restaurant_name": restaurant["name"],
+        "current_mode": restaurant["tipping_mode"],
+        "requested_mode": request.requested_mode,
+        "status": "pending",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "reviewed_at": None
+    }
+    
+    await db.mode_change_requests.insert_one(request_doc)
+    
+    # Send email to platform admin
+    email_body = f"""
+    <html>
+    <body style="font-family: Arial, sans-serif;">
+        <h2 style="color: #d97706;">Mode Change Request</h2>
+        <p>A restaurant has requested to change their tipping mode:</p>
+        <ul>
+            <li><strong>Restaurant:</strong> {restaurant['name']}</li>
+            <li><strong>Current Mode:</strong> {restaurant['tipping_mode'].capitalize()}</li>
+            <li><strong>Requested Mode:</strong> {request.requested_mode.capitalize()}</li>
+        </ul>
+        <p>Please review this request in the Platform Admin Dashboard.</p>
+        <br>
+        <p>Best regards,<br>TipDirect System</p>
+    </body>
+    </html>
+    """
+    asyncio.create_task(send_email_notification(
+        PLATFORM_ADMIN_EMAIL,
+        f"Mode Change Request: {restaurant['name']}",
+        email_body
+    ))
+    
+    return {"message": "Mode change request submitted", "request_id": request_id}
+
+@api_router.get("/restaurant/mode-change-request")
+async def get_my_mode_change_request(admin=Depends(get_current_admin)):
+    """Get current mode change request for the restaurant"""
+    if not admin.get("restaurant_id"):
+        return None
+    
+    request = await db.mode_change_requests.find_one({
+        "restaurant_id": admin["restaurant_id"]
+    }, {"_id": 0})
+    
+    return request
+
+@api_router.get("/platform-admin/mode-change-requests")
+async def get_all_mode_change_requests(admin=Depends(get_platform_admin)):
+    """Get all pending mode change requests"""
+    requests = await db.mode_change_requests.find(
+        {"status": "pending"},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    return requests
+
+@api_router.put("/platform-admin/mode-change-requests/{request_id}")
+async def handle_mode_change_request(request_id: str, action: str, admin=Depends(get_platform_admin)):
+    """Approve or reject a mode change request"""
+    if action not in ["approve", "reject"]:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid action")
+    
+    request = await db.mode_change_requests.find_one({"id": request_id}, {"_id": 0})
+    if not request:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Request not found")
+    
+    if request["status"] != "pending":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Request already processed")
+    
+    new_status = "approved" if action == "approve" else "rejected"
+    
+    await db.mode_change_requests.update_one(
+        {"id": request_id},
+        {"$set": {"status": new_status, "reviewed_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    if action == "approve":
+        # Update the restaurant's tipping mode and mark mode_change_used
+        await db.restaurants.update_one(
+            {"id": request["restaurant_id"]},
+            {"$set": {
+                "tipping_mode": request["requested_mode"],
+                "mode_change_used": True
+            }}
+        )
+        
+        # Get restaurant admin email for notification
+        restaurant = await db.restaurants.find_one({"id": request["restaurant_id"]}, {"_id": 0})
+        if restaurant:
+            admin_record = await db.admins.find_one({"id": restaurant.get("admin_id")}, {"_id": 0})
+            if admin_record and admin_record.get("email"):
+                email_body = f"""
+                <html>
+                <body style="font-family: Arial, sans-serif;">
+                    <h2 style="color: #047857;">Mode Change Approved!</h2>
+                    <p>Great news! Your request to change tipping mode has been approved.</p>
+                    <p><strong>New Mode:</strong> {request['requested_mode'].capitalize()}</p>
+                    <p>Please note that mode change can only be used once per restaurant.</p>
+                    <br>
+                    <p>Best regards,<br>TipDirect Team</p>
+                </body>
+                </html>
+                """
+                asyncio.create_task(send_email_notification(
+                    admin_record["email"],
+                    "Mode Change Approved",
+                    email_body
+                ))
+    
+    return {"message": f"Request {new_status}"}
+
+
+# Inactivity Check & Auto-deactivation
+@api_router.get("/platform-admin/check-inactivity")
+async def check_restaurant_inactivity(admin=Depends(get_platform_admin)):
+    """Check and process restaurant inactivity"""
+    now = datetime.now(timezone.utc)
+    ten_days_ago = now - timedelta(days=10)
+    thirty_days_ago = now - timedelta(days=30)
+    
+    restaurants = await db.restaurants.find({"is_active": {"$ne": False}}, {"_id": 0}).to_list(1000)
+    
+    reminders_sent = []
+    deactivated = []
+    
+    for restaurant in restaurants:
+        # Get last tip for this restaurant
+        last_tip = await db.tips.find_one(
+            {"restaurant_id": restaurant["id"]},
+            {"_id": 0}
+        )
+        
+        # Get restaurant creation date
+        created_at = restaurant.get("created_at")
+        if created_at:
+            created_date = datetime.fromisoformat(created_at.replace('Z', '+00:00'))
+        else:
+            created_date = now  # Assume created today if no date
+        
+        # Determine last activity date
+        if last_tip and last_tip.get("timestamp"):
+            last_activity = datetime.fromisoformat(last_tip["timestamp"].replace('Z', '+00:00'))
+        else:
+            last_activity = created_date
+        
+        # Check for 30 days inactivity -> auto-deactivate
+        if last_activity < thirty_days_ago:
+            await db.restaurants.update_one(
+                {"id": restaurant["id"]},
+                {"$set": {"is_active": False, "deactivated_reason": "30_day_inactivity"}}
+            )
+            deactivated.append(restaurant["name"])
+            
+            # Send deactivation email
+            admin_record = await db.admins.find_one({"id": restaurant.get("admin_id")}, {"_id": 0})
+            if admin_record and admin_record.get("email"):
+                email_body = f"""
+                <html>
+                <body style="font-family: Arial, sans-serif;">
+                    <h2 style="color: #dc2626;">Restaurant Deactivated</h2>
+                    <p>Your restaurant <strong>{restaurant['name']}</strong> has been automatically deactivated due to 30 days of inactivity.</p>
+                    <p>Please contact TipDirect support to reactivate your account.</p>
+                    <br>
+                    <p>Best regards,<br>TipDirect Team</p>
+                </body>
+                </html>
+                """
+                asyncio.create_task(send_email_notification(
+                    admin_record["email"],
+                    f"Restaurant Deactivated: {restaurant['name']}",
+                    email_body
+                ))
+        
+        # Check for 10 days inactivity -> send reminder (but not if already sent recently)
+        elif last_activity < ten_days_ago:
+            # Check if reminder was already sent
+            last_reminder = restaurant.get("last_inactivity_reminder")
+            should_send = True
+            if last_reminder:
+                reminder_date = datetime.fromisoformat(last_reminder.replace('Z', '+00:00'))
+                if now - reminder_date < timedelta(days=7):  # Don't spam, send once per week
+                    should_send = False
+            
+            if should_send:
+                reminders_sent.append(restaurant["name"])
+                
+                await db.restaurants.update_one(
+                    {"id": restaurant["id"]},
+                    {"$set": {"last_inactivity_reminder": now.isoformat()}}
+                )
+                
+                # Send reminder to restaurant admin
+                admin_record = await db.admins.find_one({"id": restaurant.get("admin_id")}, {"_id": 0})
+                if admin_record and admin_record.get("email"):
+                    email_body = f"""
+                    <html>
+                    <body style="font-family: Arial, sans-serif;">
+                        <h2 style="color: #d97706;">Inactivity Reminder</h2>
+                        <p>We noticed there hasn't been any tipping activity at <strong>{restaurant['name']}</strong> for the past 10 days.</p>
+                        <p>Please note that restaurants with no tips for 30 days will be automatically deactivated.</p>
+                        <p>If you need any assistance, please contact TipDirect support.</p>
+                        <br>
+                        <p>Best regards,<br>TipDirect Team</p>
+                    </body>
+                    </html>
+                    """
+                    asyncio.create_task(send_email_notification(
+                        admin_record["email"],
+                        f"Activity Reminder: {restaurant['name']}",
+                        email_body
+                    ))
+    
+    # Send summary to platform admin
+    if reminders_sent or deactivated:
+        summary_body = f"""
+        <html>
+        <body style="font-family: Arial, sans-serif;">
+            <h2 style="color: #d97706;">Inactivity Report</h2>
+            <h3>Reminders Sent ({len(reminders_sent)}):</h3>
+            <ul>{''.join(f'<li>{name}</li>' for name in reminders_sent) or '<li>None</li>'}</ul>
+            <h3>Auto-Deactivated ({len(deactivated)}):</h3>
+            <ul>{''.join(f'<li>{name}</li>' for name in deactivated) or '<li>None</li>'}</ul>
+            <br>
+            <p>Best regards,<br>TipDirect System</p>
+        </body>
+        </html>
+        """
+        asyncio.create_task(send_email_notification(
+            PLATFORM_ADMIN_EMAIL,
+            "Restaurant Inactivity Report",
+            summary_body
+        ))
+    
+    return {
+        "reminders_sent": reminders_sent,
+        "deactivated": deactivated
+    }
+
+
 app.include_router(api_router)
 
 app.add_middleware(
