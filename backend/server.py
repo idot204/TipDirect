@@ -182,6 +182,19 @@ class FeedbackResponse(BaseModel):
     comment: Optional[str] = None
     timestamp: str
 
+class ModeChangeRequest(BaseModel):
+    id: str
+    restaurant_id: str
+    restaurant_name: str
+    current_mode: str
+    requested_mode: str
+    status: str  # pending, approved, rejected
+    created_at: str
+    reviewed_at: Optional[str] = None
+
+class ModeChangeRequestCreate(BaseModel):
+    requested_mode: str
+
 class DashboardStats(BaseModel):
     tips_count: int
     review_clicks_used: int
