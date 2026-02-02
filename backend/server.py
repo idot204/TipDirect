@@ -421,12 +421,39 @@ async def bulk_upload_staff(file: UploadFile = File(...), admin=Depends(get_curr
                 "name": name,
                 "upi_id": upi_id,
                 "is_active": bool(is_active),
+                "photo_url": None,
                 "created_at": datetime.now(timezone.utc).isoformat()
             }
             staff_list.append(staff_doc)
         
         if staff_list:
             await db.staff.insert_many(staff_list)
+            
+            # Send email notification for bulk upload
+            restaurant = await db.restaurants.find_one({\"id\": admin[\"restaurant_id\"]}, {\"_id\": 0})
+            admin_email = admin.get('email')
+            if admin_email and restaurant:
+                staff_names = ', '.join([s['name'] for s in staff_list[:5]])
+                if len(staff_list) > 5:
+                    staff_names += f' and {len(staff_list) - 5} more'
+                
+                email_body = f\"\"\"
+                <html>
+                <body style=\"font-family: Arial, sans-serif;\">
+                    <h2 style=\"color: #047857;\">Staff Upload Successful</h2>
+                    <p>Hi,</p>
+                    <p><strong>{len(staff_list)} staff members</strong> have been successfully added to <strong>{restaurant['name']}</strong>.</p>
+                    <p>Staff added: {staff_names}</p>
+                    <br>
+                    <p>Best regards,<br>TipDirect Team</p>
+                </body>
+                </html>
+                \"\"\"
+                asyncio.create_task(send_email_notification(
+                    admin_email,
+                    f\"{len(staff_list)} Staff Members Added\",
+                    email_body
+                ))
         
         return {"message": f"Successfully uploaded {len(staff_list)} staff members", "count": len(staff_list)}
     
