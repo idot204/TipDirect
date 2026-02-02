@@ -33,7 +33,7 @@ const TIP_AMOUNTS = {
 };
 
 const GuestTipPage = () => {
-  const { restaurantId } = useParams();
+  const { restaurantId, slug } = useParams();
   const [step, setStep] = useState('loading');
   const [restaurant, setRestaurant] = useState(null);
   const [staff, setStaff] = useState([]);
@@ -47,14 +47,22 @@ const GuestTipPage = () => {
   useEffect(() => {
     fetchRestaurantData();
     // eslint-disable-next-line
-  }, [restaurantId]);
+  }, [restaurantId, slug]);
 
   const fetchRestaurantData = async () => {
     try {
-      const [restaurantRes, staffRes] = await Promise.all([
-        axios.get(`${API}/guest/${restaurantId}`),
-        axios.get(`${API}/guest/${restaurantId}/staff`)
-      ]);
+      let restaurantRes, staffRes;
+      
+      // Check if we're using slug or restaurant ID
+      if (slug) {
+        restaurantRes = await axios.get(`${API}/guest/slug/${slug}`);
+        staffRes = await axios.get(`${API}/guest/${restaurantRes.data.id}/staff`);
+      } else {
+        [restaurantRes, staffRes] = await Promise.all([
+          axios.get(`${API}/guest/${restaurantId}`),
+          axios.get(`${API}/guest/${restaurantId}/staff`)
+        ]);
+      }
 
       setRestaurant(restaurantRes.data);
       setStaff(staffRes.data);
