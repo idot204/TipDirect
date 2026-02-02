@@ -172,6 +172,14 @@ function PlatformAdminDashboard() {
           <TabsList className="bg-white border rounded-full p-1">
             <TabsTrigger value="insights" className="rounded-full" data-testid="tab-insights">Insights</TabsTrigger>
             <TabsTrigger value="restaurants" className="rounded-full" data-testid="tab-restaurants">Restaurants</TabsTrigger>
+            <TabsTrigger value="requests" className="rounded-full relative" data-testid="tab-requests">
+              Requests
+              {modeChangeRequests.length > 0 && (
+                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                  {modeChangeRequests.length}
+                </span>
+              )}
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="insights">
