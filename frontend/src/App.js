@@ -10,6 +10,7 @@ import GuestTipPage from '@/pages/GuestTipPage';
 import PlatformAdminLogin from '@/pages/PlatformAdminLogin';
 import PlatformAdminDashboard from '@/pages/PlatformAdminDashboard';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import PlatformAdminRoute from '@/components/PlatformAdminRoute';
 
 function App() {
   return (
