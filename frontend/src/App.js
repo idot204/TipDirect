@@ -19,7 +19,11 @@ function App() {
         <Routes>
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/admin" element={<PlatformAdminLogin />} />
-          <Route path="/admin/dashboard" element={<PlatformAdminDashboard />} />
+          <Route path="/admin/dashboard" element={
+            <PlatformAdminRoute>
+              <PlatformAdminDashboard />
+            </PlatformAdminRoute>
+          } />
           <Route path="/onboarding" element={
             <ProtectedRoute>
               <OnboardingPage />
