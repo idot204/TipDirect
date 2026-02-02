@@ -185,6 +185,7 @@ class DashboardStats(BaseModel):
 class GuestRestaurantInfo(BaseModel):
     id: str
     name: str
+    slug: str
     category: str
     tipping_mode: str
     pooled_upi: Optional[str] = None
