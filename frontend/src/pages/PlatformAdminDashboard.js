@@ -255,8 +255,15 @@ function PlatformAdminDashboard() {
           <TabsContent value="restaurants">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-bold">All Restaurants</h2>
-              <Button onClick={() => setShowCreateDialog(true)} className="bg-amber-600 hover:bg-amber-700 rounded-full" data-testid="create-restaurant">+ Create Restaurant</Button>
+              <div className="flex gap-3">
+                <Button onClick={handleCheckInactivity} variant="outline" className="rounded-full" data-testid="check-inactivity">
+                  Check Inactivity
+                </Button>
+                <Button onClick={() => setShowCreateDialog(true)} className="bg-amber-600 hover:bg-amber-700 rounded-full" data-testid="create-restaurant">+ Create Restaurant</Button>
+              </div>
             </div>
+
+            <p className="text-sm text-gray-600 mb-4">Sorted by registration date (newest first)</p>
 
             <div className="grid gap-4">
               {restaurants.map((r) => (
@@ -267,14 +274,21 @@ function PlatformAdminDashboard() {
                         <div className="flex items-center gap-2 mb-1">
                           <h3 className="font-bold">{r.name}</h3>
                           <span className={`text-xs px-2 py-1 rounded-full ${r.is_active !== false ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{r.is_active !== false ? 'Active' : 'Inactive'}</span>
+                          {r.mode_change_used && (
+                            <span className="text-xs px-2 py-1 rounded-full bg-purple-100 text-purple-700">Mode Changed</span>
+                          )}
                         </div>
-                        <div className="grid grid-cols-5 gap-3 text-sm mt-2">
+                        <div className="grid grid-cols-6 gap-3 text-sm mt-2">
+                          <div><span className="text-gray-600">Joined:</span> <span className="font-semibold">{formatDate(r.created_at)}</span></div>
                           <div><span className="text-gray-600">Category:</span> <span className="font-semibold capitalize">{r.category}</span></div>
                           <div><span className="text-gray-600">Mode:</span> <span className="font-semibold capitalize">{r.tipping_mode}</span></div>
                           <div><span className="text-gray-600">Tips:</span> <span className="font-semibold">{r.tips_count || 0}</span></div>
                           <div><span className="text-gray-600">Reviews:</span> <span className="font-semibold">{r.review_clicks_used || 0}/{r.review_click_limit || 100}</span></div>
                           <div><span className="text-gray-600">Staff:</span> <span className="font-semibold">{r.active_staff_count || 0}</span></div>
                         </div>
+                        {r.last_tip_date && (
+                          <p className="text-xs text-gray-500 mt-2">Last tip: {formatDate(r.last_tip_date)}</p>
+                        )}
                       </div>
                       <Button size="sm" variant="outline" onClick={() => handleToggleActive(r.id, r.is_active !== false)} className="rounded-full" data-testid={`toggle-${r.id}`}>
                         {r.is_active !== false ? 'Deactivate' : 'Activate'}
