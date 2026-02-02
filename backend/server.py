@@ -348,6 +348,42 @@ async def create_staff(staff: StaffCreate, admin=Depends(get_current_admin)):
     
     return StaffResponse(**{k: v for k, v in staff_doc.items() if k != "created_at"})
 
+@api_router.get("/staff/sample-excel")
+async def download_sample_excel():
+    \"\"\"Download sample Excel file for staff upload\"\"\"
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Staff List"
+    
+    # Add headers
+    headers = ['Name', 'UPI ID', 'Active']
+    ws.append(headers)
+    
+    # Style headers
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+    
+    # Add sample data
+    ws.append(['John Doe', 'john@upi', 'TRUE'])
+    ws.append(['Jane Smith', 'jane@upi', 'TRUE'])
+    ws.append(['Bob Wilson', 'bob@upi', 'FALSE'])
+    
+    # Adjust column widths
+    ws.column_dimensions['A'].width = 20
+    ws.column_dimensions['B'].width = 20
+    ws.column_dimensions['C'].width = 10
+    
+    # Save to bytes
+    excel_buffer = io.BytesIO()
+    wb.save(excel_buffer)
+    excel_buffer.seek(0)
+    
+    return StreamingResponse(
+        excel_buffer,
+        media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers={'Content-Disposition': 'attachment; filename=staff_upload_sample.xlsx'}
+    )
+
 @api_router.post("/staff/bulk")
 async def bulk_upload_staff(file: UploadFile = File(...), admin=Depends(get_current_admin)):
     if not admin.get("restaurant_id"):
