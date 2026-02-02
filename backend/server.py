@@ -127,6 +127,9 @@ class RestaurantUpdate(BaseModel):
     pooled_upi: Optional[str] = None
     google_review_link: Optional[str] = None
     is_active: Optional[bool] = None
+    plan_type: Optional[str] = None
+    review_click_limit: Optional[int] = None
+    enforce_review_limit: Optional[bool] = None
 
 class RestaurantResponse(BaseModel):
     id: str
