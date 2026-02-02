@@ -424,6 +424,51 @@ function DashboardPage() {
           </div>
         )}
       </div>
+
+      {/* Mode Change Dialog */}
+      <Dialog open={showModeChangeDialog} onOpenChange={setShowModeChangeDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Request Mode Change</DialogTitle>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
+              <p className="text-sm text-amber-800">
+                <strong>Important:</strong> This action can only be performed once. After approval, you cannot change the mode again.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <p><strong>Current Mode:</strong> <span className="capitalize">{restaurant?.tipping_mode}</span></p>
+              <p><strong>New Mode:</strong> <span className="capitalize">{restaurant?.tipping_mode === 'pooled' ? 'individual' : 'pooled'}</span></p>
+            </div>
+            {restaurant?.tipping_mode === 'pooled' ? (
+              <p className="text-sm text-gray-600">
+                Switching to Individual mode will allow you to add staff members and let guests tip specific servers.
+              </p>
+            ) : (
+              <p className="text-sm text-gray-600">
+                Switching to Pooled mode will direct all tips to a single UPI ID, shared among your team.
+              </p>
+            )}
+            <div className="flex gap-3 mt-4">
+              <Button
+                onClick={() => setShowModeChangeDialog(false)}
+                variant="outline"
+                className="flex-1 rounded-full"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={requestModeChange}
+                className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-full"
+                data-testid="confirm-mode-change"
+              >
+                Submit Request
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
