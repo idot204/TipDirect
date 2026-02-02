@@ -183,6 +183,7 @@ class DashboardStats(BaseModel):
     tips_count: int
     review_clicks_used: int
     review_clicks_limit: int
+    plan_type: str = "freemium"
     feedbacks: List[FeedbackResponse]
 
 class GuestRestaurantInfo(BaseModel):
