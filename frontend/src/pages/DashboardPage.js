@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -16,6 +15,7 @@ function DashboardPage() {
   const [staff, setStaff] = useState([]);
   const [newStaff, setNewStaff] = useState({ name: '', upi_id: '' });
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('overview');
   const navigate = useNavigate();
   const token = localStorage.getItem('token');
 
@@ -109,15 +109,15 @@ function DashboardPage() {
       </nav>
 
       <div className="max-w-7xl mx-auto p-8">
-        <Tabs defaultValue="overview" className="space-y-8">
-          <TabsList className="bg-white border rounded-full p-1">
-            <TabsTrigger value="overview" className="rounded-full" data-testid="tab-overview">Overview</TabsTrigger>
-            <TabsTrigger value="staff" className="rounded-full" data-testid="tab-staff">Staff</TabsTrigger>
-            <TabsTrigger value="qr" className="rounded-full" data-testid="tab-qr">QR Code</TabsTrigger>
-            <TabsTrigger value="feedback" className="rounded-full" data-testid="tab-feedback">Feedback</TabsTrigger>
-          </TabsList>
+        <div className="bg-white border rounded-full p-1 mb-8 inline-flex">
+          <button onClick={() => setActiveTab('overview')} className={`px-6 py-2 rounded-full ${activeTab === 'overview' ? 'bg-gray-100' : ''}`} data-testid="tab-overview">Overview</button>
+          <button onClick={() => setActiveTab('staff')} className={`px-6 py-2 rounded-full ${activeTab === 'staff' ? 'bg-gray-100' : ''}`} data-testid="tab-staff">Staff</button>
+          <button onClick={() => setActiveTab('qr')} className={`px-6 py-2 rounded-full ${activeTab === 'qr' ? 'bg-gray-100' : ''}`} data-testid="tab-qr">QR Code</button>
+          <button onClick={() => setActiveTab('feedback')} className={`px-6 py-2 rounded-full ${activeTab === 'feedback' ? 'bg-gray-100' : ''}`} data-testid="tab-feedback">Feedback</button>
+        </div>
 
-          <TabsContent value="overview" data-testid="overview-tab">
+        {activeTab === 'overview' && (
+          <div data-testid="overview-tab">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <Card className="rounded-xl">
                 <CardHeader><CardTitle className="text-sm text-gray-600">Total Tips</CardTitle></CardHeader>
@@ -135,9 +135,11 @@ function DashboardPage() {
                 <CardContent><div className="text-4xl font-bold text-gray-900" data-testid="active-staff-count">{activeStaffCount}</div></CardContent>
               </Card>
             </div>
-          </TabsContent>
+          </div>
+        )}
 
-          <TabsContent value="staff" data-testid="staff-tab">
+        {activeTab === 'staff' && (
+          <div data-testid="staff-tab">
             <Card className="rounded-xl">
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>Staff Management</CardTitle>
@@ -181,9 +183,11 @@ function DashboardPage() {
                 )}
               </CardContent>
             </Card>
-          </TabsContent>
+          </div>
+        )}
 
-          <TabsContent value="qr" data-testid="qr-tab">
+        {activeTab === 'qr' && (
+          <div data-testid="qr-tab">
             <Card className="rounded-xl">
               <CardHeader><CardTitle>Your QR Code</CardTitle></CardHeader>
               <CardContent className="flex flex-col items-center">
@@ -192,9 +196,11 @@ function DashboardPage() {
                 <Button onClick={downloadQR} className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-full" data-testid="download-qr-button">Download QR Code</Button>
               </CardContent>
             </Card>
-          </TabsContent>
+          </div>
+        )}
 
-          <TabsContent value="feedback" data-testid="feedback-tab">
+        {activeTab === 'feedback' && (
+          <div data-testid="feedback-tab">
             <Card className="rounded-xl">
               <CardHeader><CardTitle>Guest Feedback</CardTitle></CardHeader>
               <CardContent>
@@ -203,7 +209,7 @@ function DashboardPage() {
                     {stats.feedbacks.map((fb) => (
                       <div key={fb.id} className="p-4 bg-gray-50 rounded-xl">
                         {fb.rating > 0 && (
-                          <div className="flex gap-1 mb-2">
+                          <div className="flex gap-1 mb-2 text-xl">
                             <span className="text-amber-500">{'★'.repeat(fb.rating)}</span>
                             <span className="text-gray-300">{'★'.repeat(5 - fb.rating)}</span>
                           </div>
@@ -218,8 +224,8 @@ function DashboardPage() {
                 )}
               </CardContent>
             </Card>
-          </TabsContent>
-        </Tabs>
+          </div>
+        )}
       </div>
     </div>
   );
