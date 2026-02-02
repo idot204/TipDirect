@@ -20,6 +20,9 @@ const OnboardingPage = () => {
     google_review_link: ''
   });
   const [staffFile, setStaffFile] = useState(null);
+  const [staffInputMethod, setStaffInputMethod] = useState(null);
+  const [manualStaff, setManualStaff] = useState([]);
+  const [newStaffRow, setNewStaffRow] = useState({ name: '', upi_id: '', is_active: true });
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
