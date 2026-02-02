@@ -15,6 +15,25 @@ const PlatformAdminLogin = () => {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
+  // Check if already logged in as platform admin
+  React.useEffect(() => {
+    const platformAdminToken = localStorage.getItem('platform_admin_token');
+    const isPlatformAdmin = localStorage.getItem('is_platform_admin');
+    
+    if (platformAdminToken && isPlatformAdmin === 'true') {
+      navigate('/admin/dashboard');
+    }
+    
+    // If logged in as restaurant user, clear that session
+    const restaurantToken = localStorage.getItem('token');
+    if (restaurantToken) {
+      // Optional: Show warning that they're logged out from restaurant account
+      localStorage.removeItem('token');
+      localStorage.removeItem('admin_id');
+      localStorage.removeItem('restaurant_id');
+    }
+  }, [navigate]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
