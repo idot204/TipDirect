@@ -83,6 +83,27 @@ const OnboardingPage = () => {
     }
   };
 
+  const handleSaveAndExit = async () => {
+    if (!formData.name.trim()) {
+      toast.error('Please enter restaurant name before saving');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const token = localStorage.getItem('token');
+      await axios.post(`${API}/restaurant`, formData, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      toast.success('Progress saved! You can complete staff setup from the dashboard.');
+      navigate('/dashboard');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to save');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleAddManualStaff = () => {
     if (!newStaffRow.name.trim() || !newStaffRow.upi_id.trim()) {
       toast.error('Please enter both name and UPI ID');
