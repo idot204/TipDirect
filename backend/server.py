@@ -134,7 +134,7 @@ class RestaurantUpdate(BaseModel):
 class RestaurantResponse(BaseModel):
     id: str
     name: str
-    slug: str
+    slug: Optional[str] = None
     category: str
     tipping_mode: str
     pooled_upi: Optional[str] = None
@@ -142,6 +142,9 @@ class RestaurantResponse(BaseModel):
     qr_code: Optional[str] = None
     tip_link: Optional[str] = None
     review_clicks_used: int = 0
+    plan_type: Optional[str] = "freemium"
+    review_click_limit: Optional[int] = 100
+    enforce_review_limit: Optional[bool] = True
     admin_id: str
 
 class StaffCreate(BaseModel):
