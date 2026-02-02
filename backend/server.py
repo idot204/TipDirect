@@ -620,6 +620,70 @@ async def get_dashboard_stats(admin=Depends(get_current_admin)):
     )
 
 
+# Platform Admin Endpoints
+@api_router.post("/platform-admin/login")
+async def platform_admin_login(login_data: AdminLogin):
+    if login_data.email != PLATFORM_ADMIN_EMAIL or login_data.password != PLATFORM_ADMIN_PASSWORD:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+    
+    access_token = create_access_token(data={"sub": "platform_admin", "type": "platform_admin"})
+    return TokenResponse(
+        access_token=access_token,
+        admin=AdminResponse(id="platform_admin", email=PLATFORM_ADMIN_EMAIL, restaurant_id=None)
+    )
+
+@api_router.get("/platform-admin/restaurants")
+async def get_all_restaurants(admin=Depends(get_platform_admin)):
+    restaurants = await db.restaurants.find({}, {"_id": 0}).to_list(1000)
+    
+    result = []
+    for restaurant in restaurants:
+        tips_count = await db.tips.count_documents({"restaurant_id": restaurant["id"]})
+        active_staff_count = await db.staff.count_documents({"restaurant_id": restaurant["id"], "is_active": True})
+        
+        restaurant["tips_count"] = tips_count
+        restaurant["active_staff_count"] = active_staff_count
+        result.append(restaurant)
+    
+    return result
+
+@api_router.post("/platform-admin/restaurants")
+async def create_restaurant_as_admin(restaurant: RestaurantCreate, admin=Depends(get_platform_admin)):
+    restaurant_id = str(uuid.uuid4())
+    frontend_url = os.environ.get("FRONTEND_URL", "https://digitaltips.preview.emergentagent.com")
+    qr_code = generate_qr_code(restaurant_id, frontend_url)
+    
+    restaurant_doc = {
+        "id": restaurant_id,
+        "name": restaurant.name,
+        "category": restaurant.category,
+        "tipping_mode": restaurant.tipping_mode,
+        "pooled_upi": restaurant.pooled_upi,
+        "google_review_link": restaurant.google_review_link,
+        "qr_code": qr_code,
+        "review_clicks_used": 0,
+        "admin_id": "platform_admin",
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.restaurants.insert_one(restaurant_doc)
+    return {**restaurant_doc, "_id": None}
+
+@api_router.put("/platform-admin/restaurants/{restaurant_id}")
+async def update_restaurant_as_admin(restaurant_id: str, update: RestaurantUpdate, admin=Depends(get_platform_admin)):
+    update_data = {k: v for k, v in update.model_dump().items() if v is not None}
+    
+    if update_data:
+        await db.restaurants.update_one({"id": restaurant_id}, {"$set": update_data})
+    
+    restaurant = await db.restaurants.find_one({"id": restaurant_id}, {"_id": 0})
+    if not restaurant:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Restaurant not found")
+    
+    return restaurant
+
+
 app.include_router(api_router)
 
 app.add_middleware(
