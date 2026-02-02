@@ -131,11 +131,13 @@ class RestaurantUpdate(BaseModel):
 class RestaurantResponse(BaseModel):
     id: str
     name: str
+    slug: str
     category: str
     tipping_mode: str
     pooled_upi: Optional[str] = None
     google_review_link: Optional[str] = None
     qr_code: Optional[str] = None
+    tip_link: Optional[str] = None
     review_clicks_used: int = 0
     admin_id: str
 
