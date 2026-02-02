@@ -73,6 +73,17 @@ async def get_current_admin(credentials: HTTPAuthorizationCredentials = Depends(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Admin not found")
     return admin
 
+async def get_platform_admin(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        admin_type: str = payload.get("type")
+        if admin_type != "platform_admin":
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Platform admin access required")
+    except JWTError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    return True
+
 
 class AdminSignup(BaseModel):
     email: EmailStr
