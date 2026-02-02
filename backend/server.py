@@ -261,17 +261,27 @@ async def create_restaurant(restaurant: RestaurantCreate, admin=Depends(get_curr
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Restaurant already exists")
     
     restaurant_id = str(uuid.uuid4())
+    slug = generate_slug(restaurant.name)
+    
+    # Ensure slug is unique
+    existing_slug = await db.restaurants.find_one({"slug": slug}, {"_id": 0})
+    if existing_slug:
+        slug = f"{slug}-{restaurant_id[:8]}"
+    
     frontend_url = os.environ.get("FRONTEND_URL", "https://digitaltips.preview.emergentagent.com")
-    qr_code = generate_qr_code(restaurant_id, frontend_url)
+    qr_code = generate_qr_code(restaurant_id, slug, frontend_url)
+    tip_link = f"www.tipdirect.in/{slug}/tips"
     
     restaurant_doc = {
         "id": restaurant_id,
         "name": restaurant.name,
+        "slug": slug,
         "category": restaurant.category,
         "tipping_mode": restaurant.tipping_mode,
         "pooled_upi": restaurant.pooled_upi,
         "google_review_link": restaurant.google_review_link,
         "qr_code": qr_code,
+        "tip_link": tip_link,
         "review_clicks_used": 0,
         "admin_id": admin["id"],
         "created_at": datetime.now(timezone.utc).isoformat()
