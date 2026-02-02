@@ -228,8 +228,18 @@ async def login(login_data: AdminLogin):
     return TokenResponse(access_token=access_token, admin=admin_response)
 
 
-def generate_qr_code(restaurant_id: str, frontend_url: str) -> str:
-    url = f"{frontend_url}/tip/{restaurant_id}"
+def generate_slug(name: str) -> str:
+    """Generate URL-friendly slug from restaurant name"""
+    import re
+    slug = name.lower()
+    slug = re.sub(r'[^a-z0-9\s-]', '', slug)
+    slug = re.sub(r'[\s-]+', '-', slug)
+    slug = slug.strip('-')
+    return slug
+
+
+def generate_qr_code(restaurant_id: str, slug: str, frontend_url: str) -> str:
+    url = f"{frontend_url}/{slug}/tips"
     qr = qrcode.QRCode(version=1, box_size=10, border=4)
     qr.add_data(url)
     qr.make(fit=True)
