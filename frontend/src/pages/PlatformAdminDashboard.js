@@ -111,6 +111,44 @@ function PlatformAdminDashboard() {
     }
   };
 
+  const handleModeChangeRequest = async (requestId, action) => {
+    try {
+      await axios.put(`${API}/platform-admin/mode-change-requests/${requestId}?action=${action}`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      toast.success(`Request ${action}d`);
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to process request');
+    }
+  };
+
+  const handleCheckInactivity = async () => {
+    try {
+      const res = await axios.get(`${API}/platform-admin/check-inactivity`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const { reminders_sent, deactivated } = res.data;
+      if (reminders_sent.length === 0 && deactivated.length === 0) {
+        toast.success('All restaurants are active!');
+      } else {
+        toast.success(`Reminders: ${reminders_sent.length}, Deactivated: ${deactivated.length}`);
+      }
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to check inactivity');
+    }
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return 'N/A';
+    return new Date(dateString).toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+  };
+
   const filteredInsights = filterNearLimit 
     ? restaurantInsights.filter(r => r.usage_percentage >= 80)
     : restaurantInsights;
