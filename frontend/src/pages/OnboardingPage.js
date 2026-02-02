@@ -43,6 +43,11 @@ const OnboardingPage = () => {
   };
 
   const handleSubmit = async () => {
+    if (formData.tipping_mode === 'individual' && !staffFile && manualStaff.length === 0) {
+      toast.error('Please add at least one staff member before completing setup');
+      return;
+    }
+
     setLoading(true);
     try {
       const token = localStorage.getItem('token');
@@ -61,6 +66,12 @@ const OnboardingPage = () => {
             'Content-Type': 'multipart/form-data'
           }
         });
+      } else if (manualStaff.length > 0) {
+        for (const staff of manualStaff) {
+          await axios.post(`${API}/staff`, staff, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+        }
       }
 
       toast.success('Restaurant setup complete!');
@@ -70,6 +81,25 @@ const OnboardingPage = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleAddManualStaff = () => {
+    if (!newStaffRow.name.trim() || !newStaffRow.upi_id.trim()) {
+      toast.error('Please enter both name and UPI ID');
+      return;
+    }
+    setManualStaff([...manualStaff, { ...newStaffRow }]);
+    setNewStaffRow({ name: '', upi_id: '', is_active: true });
+  };
+
+  const handleRemoveStaff = (index) => {
+    setManualStaff(manualStaff.filter((_, i) => i !== index));
+  };
+
+  const handleToggleStaffStatus = (index) => {
+    const updated = [...manualStaff];
+    updated[index].is_active = !updated[index].is_active;
+    setManualStaff(updated);
   };
 
   return (
