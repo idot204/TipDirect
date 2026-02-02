@@ -78,10 +78,20 @@ async def get_platform_admin(credentials: HTTPAuthorizationCredentials = Depends
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         admin_type: str = payload.get("type")
-        if admin_type != "platform_admin":
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Platform admin access required")
+        admin_id: str = payload.get("sub")
+        
+        # Hard guard: Must have platform_admin type AND correct admin_id
+        if admin_type != "platform_admin" or admin_id != "platform_admin":
+            logger.warning(f"Unauthorized access attempt to platform admin endpoint")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, 
+                detail="Platform admin access required"
+            )
     except JWTError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, 
+            detail="Invalid token"
+        )
     return True
 
 
