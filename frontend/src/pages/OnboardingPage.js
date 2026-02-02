@@ -279,6 +279,18 @@ const OnboardingPage = () => {
                             <li><strong>Active</strong> (Optional) - TRUE/FALSE or Yes/No (default: TRUE)</li>
                           </ul>
                           <p className="text-xs text-blue-700 mt-2">First row should be headers. Data starts from row 2.</p>
+                          
+                          <a
+                            href={`${API}/staff/sample-excel`}
+                            download="staff_upload_sample.xlsx"
+                            className="inline-flex items-center gap-2 mt-3 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+                            data-testid="download-sample-excel"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            Download Sample Excel
+                          </a>
                         </div>
 
                         <div>
