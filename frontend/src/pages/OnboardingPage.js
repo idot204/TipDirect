@@ -22,7 +22,7 @@ const OnboardingPage = () => {
   const [staffFile, setStaffFile] = useState(null);
   const [staffInputMethod, setStaffInputMethod] = useState(null);
   const [manualStaff, setManualStaff] = useState([]);
-  const [newStaffRow, setNewStaffRow] = useState({ name: '', upi_id: '', is_active: true });
+  const [newStaffRow, setNewStaffRow] = useState({ name: '', upi_id: '', is_active: true, photo_url: '' });
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
