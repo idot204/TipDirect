@@ -133,14 +133,14 @@ const GuestTipPage = () => {
 
   const handleTipConfirmation = async () => {
     try {
-      await axios.post(`${API}/guest/${restaurantId}/tip`, {
+      await axios.post(`${API}/guest/${restaurant.id}/tip`, {
         staff_id: selectedStaff?.id,
         amount: confirmedAmount
       });
       
       if (restaurant?.review_clicks_available && restaurant?.google_review_link) {
         try {
-          await axios.post(`${API}/guest/${restaurantId}/review-click`);
+          await axios.post(`${API}/guest/${restaurant.id}/review-click`);
           window.open(restaurant.google_review_link, '_blank');
         } catch (error) {
           console.error('Failed to track review click');
