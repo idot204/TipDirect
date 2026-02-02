@@ -41,6 +41,9 @@ SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "your-secret-key-change-in-product
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_DAYS = 30
 
+PLATFORM_ADMIN_EMAIL = "admin@tipdirect.in"
+PLATFORM_ADMIN_PASSWORD = "admin@2026"
+
 
 def hash_password(password: str) -> str:
     return pwd_context.hash(password)
