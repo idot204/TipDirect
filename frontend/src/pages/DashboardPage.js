@@ -377,7 +377,9 @@ function DashboardPage() {
             <Card className="rounded-xl">
               <CardHeader><CardTitle>Your QR Code & Tip Link</CardTitle></CardHeader>
               <CardContent className="flex flex-col items-center">
-                {restaurant?.qr_code && <img src={restaurant.qr_code} alt="QR" className="w-64 h-64" data-testid="qr-code-image" />}
+                <div ref={printRef}>
+                  {restaurant?.qr_code && <img src={restaurant.qr_code} alt="QR" className="w-64 h-64" data-testid="qr-code-image" />}
+                </div>
                 <p className="text-center text-gray-600 mt-4 mb-2">Guests scan this QR to tip your staff</p>
                 
                 {restaurant?.tip_link && (
@@ -397,7 +399,15 @@ function DashboardPage() {
                   </div>
                 )}
                 
-                <Button onClick={downloadQR} className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-full mt-6" data-testid="download-qr-button">Download QR Code</Button>
+                <div className="flex gap-4 mt-6">
+                  <Button onClick={downloadQR} className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-full" data-testid="download-qr-button">Download QR</Button>
+                  <Button onClick={printQR} variant="outline" className="rounded-full" data-testid="print-qr-button">
+                    <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                    </svg>
+                    Print QR
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </div>
