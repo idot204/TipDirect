@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="15" time="39.454" timestamp="2026-02-02T15:07:30.016015+00:00" hostname="agent-env-916876fc-bc63-4a84-bc93-795743d63042"><testcase classname="test_tipdirect_features.TestPlatformAdminAuth" name="test_platform_admin_login_success" time="0.879" /><testcase classname="test_tipdirect_features.TestPlatformAdminAuth" name="test_platform_admin_login_invalid" time="0.830" /><testcase classname="test_tipdirect_features.TestRestaurantAdminAuth" name="test_register_new_admin" time="1.071" /><testcase classname="test_tipdirect_features.TestModeChangeRequestFlow" name="test_request_mode_change" time="3.572" /><testcase classname="test_tipdirect_features.TestModeChangeRequestFlow" name="test_get_mode_change_request_status" time="3.909" /><testcase classname="test_tipdirect_features.TestModeChangeRequestFlow" name="test_duplicate_mode_change_request_rejected" time="3.945" /><testcase classname="test_tipdirect_features.TestModeChangeRequestFlow" name="test_platform_admin_sees_mode_change_requests" time="3.927" /><testcase classname="test_tipdirect_features.TestRestaurantListSorting" name="test_restaurants_sorted_by_creation_date" time="1.501" /><testcase classname="test_tipdirect_features.TestInactivityMonitoring" name="test_check_inactivity_endpoint" time="1.633" /><testcase classname="test_tipdirect_features.TestPooledModeStaffManagement" name="test_pooled_mode_restaurant_creation" time="2.506" /><testcase classname="test_tipdirect_features.TestGuestTipFlow" name="test_guest_can_get_restaurant_by_slug" time="4.093" /><testcase classname="test_tipdirect_features.TestGuestTipFlow" name="test_guest_can_get_staff_list" time="2.948" /><testcase classname="test_tipdirect_features.TestGuestTipFlow" name="test_guest_can_record_tip" time="3.322" /><testcase classname="test_tipdirect_features.TestModeChangeApproval" name="test_approve_mode_change_request" time="0.234"><failure message="requests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)">/root/.venv/lib/python3.11/site-packages/requests/models.py:976: in json
+    return complexjson.loads(self.text, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/json/__init__.py:346: in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/json/decoder.py:337: in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/json/decoder.py:355: in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+E   json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+During handling of the above exception, another exception occurred:
+test_tipdirect_features.py:336: in test_approve_mode_change_request
+    admin_token = reg_response.json()["access_token"]
+                  ^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/models.py:980: in json
+    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)
+E   requests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)</failure></testcase><testcase classname="test_tipdirect_features.TestModeChangeApproval" name="test_mode_change_only_once" time="4.919" /></testsuite></testsuites>
