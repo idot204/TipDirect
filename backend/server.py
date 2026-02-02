@@ -116,6 +116,7 @@ class RestaurantUpdate(BaseModel):
     tipping_mode: Optional[str] = None
     pooled_upi: Optional[str] = None
     google_review_link: Optional[str] = None
+    is_active: Optional[bool] = None
 
 class RestaurantResponse(BaseModel):
     id: str
