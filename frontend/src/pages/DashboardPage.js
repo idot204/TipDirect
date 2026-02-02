@@ -272,16 +272,8 @@ const DashboardPage = () => {
                 <CardTitle>Your QR Code</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col items-center">
-                {restaurant?.qr_code ? (
+                {restaurant?.qr_code && (
                   <img src={restaurant.qr_code} alt="QR Code" className="w-64 h-64" data-testid="qr-code-image" />
-                ) : (
-                  <QRCodeSVG
-                    id="qr-code"
-                    value={`${BACKEND_URL}/tip/${restaurant?.id}`}
-                    size={256}
-                    level="H"
-                    data-testid="qr-code"
-                  />
                 )}
                 <p className="text-center text-gray-600 mt-4 mb-6">Guests scan this QR to tip your staff</p>
                 <Button onClick={downloadQR} className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-full" data-testid="download-qr-button">
