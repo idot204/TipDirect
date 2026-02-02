@@ -127,7 +127,18 @@ const GuestTipPage = () => {
         staff_id: selectedStaff?.id,
         amount: selectedAmount || parseFloat(customAmount)
       });
-      setStep('feedback');
+      
+      // Track review click and open Google review if available
+      if (restaurant?.review_clicks_available && restaurant?.google_review_link) {
+        try {
+          await axios.post(`${API}/guest/${restaurantId}/review-click`);
+          window.open(restaurant.google_review_link, '_blank');
+        } catch (error) {
+          console.error('Failed to track review click');
+        }
+      }
+      
+      setStep('thank-you');
     } catch (error) {
       toast.error('Failed to record tip');
     }
