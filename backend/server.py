@@ -711,6 +711,64 @@ async def platform_admin_login(login_data: AdminLogin):
         admin=AdminResponse(id="platform_admin", email=PLATFORM_ADMIN_EMAIL, restaurant_id=None)
     )
 
+@api_router.get("/platform-admin/insights")
+async def get_global_insights(admin=Depends(get_platform_admin)):
+    """Get global platform insights"""
+    restaurants = await db.restaurants.find({}, {"_id": 0}).to_list(1000)
+    
+    total_tips = await db.tips.count_documents({})
+    total_review_clicks = sum(r.get("review_clicks_used", 0) for r in restaurants)
+    active_restaurants = sum(1 for r in restaurants if r.get("is_active", True))
+    
+    # Get tip amount sum (if stored)
+    tips_pipeline = [
+        {"$group": {"_id": None, "total": {"$sum": "$amount"}}}
+    ]
+    tips_result = await db.tips.aggregate(tips_pipeline).to_list(1)
+    total_tips_amount = tips_result[0]["total"] if tips_result else 0
+    
+    return {
+        "total_tips_count": total_tips,
+        "total_tips_amount": total_tips_amount,
+        "total_review_clicks": total_review_clicks,
+        "active_restaurants": active_restaurants,
+        "total_restaurants": len(restaurants)
+    }
+
+@api_router.get("/platform-admin/restaurants/insights")
+async def get_restaurant_insights(admin=Depends(get_platform_admin)):
+    """Get detailed insights per restaurant"""
+    restaurants = await db.restaurants.find({}, {"_id": 0}).to_list(1000)
+    
+    result = []
+    for restaurant in restaurants:
+        tips_count = await db.tips.count_documents({"restaurant_id": restaurant["id"]})
+        active_staff_count = await db.staff.count_documents({"restaurant_id": restaurant["id"], "is_active": True})
+        
+        review_clicks_used = restaurant.get("review_clicks_used", 0)
+        review_click_limit = restaurant.get("review_click_limit", 100)
+        usage_percentage = (review_clicks_used / review_click_limit * 100) if review_click_limit > 0 else 0
+        
+        result.append({
+            "id": restaurant["id"],
+            "name": restaurant["name"],
+            "slug": restaurant.get("slug", ""),
+            "tips_count": tips_count,
+            "review_clicks_used": review_clicks_used,
+            "review_click_limit": review_click_limit,
+            "usage_percentage": round(usage_percentage, 1),
+            "active_staff_count": active_staff_count,
+            "plan_type": restaurant.get("plan_type", "freemium"),
+            "enforce_review_limit": restaurant.get("enforce_review_limit", True),
+            "is_active": restaurant.get("is_active", True),
+            "created_at": restaurant.get("created_at")
+        })
+    
+    # Sort by usage percentage descending
+    result.sort(key=lambda x: x["usage_percentage"], reverse=True)
+    return result
+
+
 @api_router.get("/platform-admin/restaurants")
 async def get_all_restaurants(admin=Depends(get_platform_admin)):
     restaurants = await db.restaurants.find({}, {"_id": 0}).to_list(1000)
@@ -722,6 +780,9 @@ async def get_all_restaurants(admin=Depends(get_platform_admin)):
         
         restaurant["tips_count"] = tips_count
         restaurant["active_staff_count"] = active_staff_count
+        restaurant["plan_type"] = restaurant.get("plan_type", "freemium")
+        restaurant["review_click_limit"] = restaurant.get("review_click_limit", 100)
+        restaurant["enforce_review_limit"] = restaurant.get("enforce_review_limit", True)
         result.append(restaurant)
     
     return result
