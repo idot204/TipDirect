@@ -299,6 +299,15 @@ const GuestTipPage = () => {
                 </svg>
               </div>
               <h2 className="text-2xl font-bold text-gray-900 mb-2">Complete Your Tip</h2>
+              
+              <div className="my-6 p-4 bg-gray-50 rounded-xl">
+                <p className="text-sm text-gray-600 mb-1">Tip Amount</p>
+                <p className="text-3xl font-bold text-emerald-700">₹{selectedAmount || customAmount}</p>
+                {restaurant.tipping_mode === 'individual' && selectedStaff && (
+                  <p className="text-sm text-gray-600 mt-2">To: {selectedStaff.name}</p>
+                )}
+              </div>
+              
               <p className="text-gray-600 mb-6">Please complete the payment in your UPI app</p>
               <Button
                 onClick={handleTipConfirmation}
