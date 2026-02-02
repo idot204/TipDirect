@@ -201,7 +201,8 @@ const OnboardingPage = () => {
 
           {step === 4 && (
             <div data-testid="onboarding-step-4">
-              <h2 className="text-2xl font-semibold mb-6">Additional Settings</h2>
+              <h2 className="text-2xl font-semibold mb-6">Staff & Settings</h2>
+              
               <div className="space-y-6">
                 <div>
                   <Label htmlFor="google_review_link">Google Review Link (Optional)</Label>
@@ -217,17 +218,155 @@ const OnboardingPage = () => {
                 </div>
 
                 {formData.tipping_mode === 'individual' && (
-                  <div>
-                    <Label htmlFor="staff_file">Upload Staff List (Optional)</Label>
-                    <Input
-                      id="staff_file"
-                      type="file"
-                      data-testid="staff-file-input"
-                      accept=".xlsx,.xls"
-                      onChange={(e) => setStaffFile(e.target.files[0])}
-                      className="rounded-lg mt-1"
-                    />
-                    <p className="text-sm text-gray-500 mt-1">Excel file with columns: Name, UPI ID, Active (optional)</p>
+                  <div className="border-t pt-6">
+                    <h3 className="text-lg font-semibold mb-4">Add Staff (Required)</h3>
+                    
+                    {!staffInputMethod ? (
+                      <div className="grid grid-cols-2 gap-4">
+                        <button
+                          onClick={() => setStaffInputMethod('upload')}
+                          className="p-6 border-2 border-gray-200 rounded-xl hover:border-emerald-700 hover:bg-emerald-50 transition-all text-center"
+                          data-testid="choose-upload-staff"
+                        >
+                          <svg className="w-12 h-12 mx-auto mb-3 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                          </svg>
+                          <div className="font-semibold text-lg mb-1">Upload Excel</div>
+                          <div className="text-sm text-gray-600">Upload staff list file</div>
+                        </button>
+
+                        <button
+                          onClick={() => setStaffInputMethod('manual')}
+                          className="p-6 border-2 border-gray-200 rounded-xl hover:border-emerald-700 hover:bg-emerald-50 transition-all text-center"
+                          data-testid="choose-manual-staff"
+                        >
+                          <svg className="w-12 h-12 mx-auto mb-3 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                          </svg>
+                          <div className="font-semibold text-lg mb-1">Enter Manually</div>
+                          <div className="text-sm text-gray-600">Add staff one by one</div>
+                        </button>
+                      </div>
+                    ) : staffInputMethod === 'upload' ? (
+                      <div className="space-y-4">
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                          <h4 className="font-semibold text-blue-900 mb-2">Excel File Format</h4>
+                          <p className="text-sm text-blue-800 mb-2">Your Excel file should have these columns:</p>
+                          <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside">
+                            <li><strong>Name</strong> - Full name of staff member</li>
+                            <li><strong>UPI ID</strong> - Their UPI ID (e.g., john@upi)</li>
+                            <li><strong>Active</strong> (Optional) - TRUE/FALSE or Yes/No (default: TRUE)</li>
+                          </ul>
+                          <p className="text-xs text-blue-700 mt-2">First row should be headers. Data starts from row 2.</p>
+                        </div>
+
+                        <div>
+                          <Input
+                            type="file"
+                            data-testid="staff-file-input"
+                            accept=".xlsx,.xls"
+                            onChange={(e) => setStaffFile(e.target.files[0])}
+                            className="rounded-lg"
+                          />
+                          {staffFile && (
+                            <p className="text-sm text-green-600 mt-2">✓ File selected: {staffFile.name}</p>
+                          )}
+                        </div>
+
+                        <button
+                          onClick={() => { setStaffInputMethod(null); setStaffFile(null); }}
+                          className="text-sm text-gray-600 hover:text-gray-900"
+                          data-testid="change-staff-input-method"
+                        >
+                          ← Choose different method
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        <div className="bg-gray-50 rounded-lg p-4 border">
+                          <div className="grid grid-cols-12 gap-2 mb-2">
+                            <Input
+                              placeholder="Full Name"
+                              data-testid="manual-staff-name"
+                              value={newStaffRow.name}
+                              onChange={(e) => setNewStaffRow({ ...newStaffRow, name: e.target.value })}
+                              className="col-span-5 rounded-lg"
+                            />
+                            <Input
+                              placeholder="UPI ID"
+                              data-testid="manual-staff-upi"
+                              value={newStaffRow.upi_id}
+                              onChange={(e) => setNewStaffRow({ ...newStaffRow, upi_id: e.target.value })}
+                              className="col-span-5 rounded-lg"
+                            />
+                            <Button
+                              onClick={handleAddManualStaff}
+                              className="col-span-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg"
+                              data-testid="add-manual-staff-button"
+                            >
+                              Add
+                            </Button>
+                          </div>
+                        </div>
+
+                        {manualStaff.length > 0 && (
+                          <div className="border rounded-lg overflow-hidden">
+                            <table className="w-full">
+                              <thead className="bg-gray-50 border-b">
+                                <tr>
+                                  <th className="text-left p-3 text-sm font-semibold">Full Name</th>
+                                  <th className="text-left p-3 text-sm font-semibold">UPI ID</th>
+                                  <th className="text-left p-3 text-sm font-semibold">Status</th>
+                                  <th className="text-right p-3 text-sm font-semibold">Action</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {manualStaff.map((staff, index) => (
+                                  <tr key={index} className="border-b last:border-b-0" data-testid={`manual-staff-row-${index}`}>
+                                    <td className="p-3">{staff.name}</td>
+                                    <td className="p-3 text-sm text-gray-600">{staff.upi_id}</td>
+                                    <td className="p-3">
+                                      <button
+                                        onClick={() => handleToggleStaffStatus(index)}
+                                        className={`text-xs px-3 py-1 rounded-full ${staff.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'}`}
+                                        data-testid={`toggle-staff-${index}`}
+                                      >
+                                        {staff.is_active ? 'Active' : 'Inactive'}
+                                      </button>
+                                    </td>
+                                    <td className="p-3 text-right">
+                                      <button
+                                        onClick={() => handleRemoveStaff(index)}
+                                        className="text-red-600 hover:text-red-800 text-sm"
+                                        data-testid={`remove-staff-${index}`}
+                                      >
+                                        Remove
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+
+                        <button
+                          onClick={() => { setStaffInputMethod(null); setManualStaff([]); setNewStaffRow({ name: '', upi_id: '', is_active: true }); }}
+                          className="text-sm text-gray-600 hover:text-gray-900"
+                          data-testid="change-staff-input-method"
+                        >
+                          ← Choose different method
+                        </button>
+                      </div>
+                    )}
+
+                    {(staffFile || manualStaff.length > 0) && (
+                      <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+                        <p className="text-sm text-green-800">
+                          ✓ {staffFile ? `File ready: ${staffFile.name}` : `${manualStaff.length} staff member(s) added`}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
