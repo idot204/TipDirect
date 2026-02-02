@@ -42,7 +42,6 @@ const GuestTipPage = () => {
   const [tipAmounts, setTipAmounts] = useState([]);
   const [selectedAmount, setSelectedAmount] = useState(null);
   const [customAmount, setCustomAmount] = useState('');
-  const [feedback, setFeedback] = useState({ rating: 0, comment: '' });
 
   useEffect(() => {
     fetchRestaurantData();
