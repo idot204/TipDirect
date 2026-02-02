@@ -110,7 +110,7 @@ const OnboardingPage = () => {
       return;
     }
     setManualStaff([...manualStaff, { ...newStaffRow }]);
-    setNewStaffRow({ name: '', upi_id: '', is_active: true });
+    setNewStaffRow({ name: '', upi_id: '', is_active: true, photo_url: '' });
   };
 
   const handleRemoveStaff = (index) => {
