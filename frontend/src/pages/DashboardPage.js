@@ -174,11 +174,29 @@ function DashboardPage() {
         {activeTab === 'qr' && (
           <div data-testid="qr-tab">
             <Card className="rounded-xl">
-              <CardHeader><CardTitle>Your QR Code</CardTitle></CardHeader>
+              <CardHeader><CardTitle>Your QR Code & Tip Link</CardTitle></CardHeader>
               <CardContent className="flex flex-col items-center">
                 {restaurant?.qr_code && <img src={restaurant.qr_code} alt="QR" className="w-64 h-64" data-testid="qr-code-image" />}
-                <p className="text-center text-gray-600 mt-4 mb-6">Guests scan this QR to tip your staff</p>
-                <Button onClick={downloadQR} className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-full" data-testid="download-qr-button">Download QR Code</Button>
+                <p className="text-center text-gray-600 mt-4 mb-2">Guests scan this QR to tip your staff</p>
+                
+                {restaurant?.tip_link && (
+                  <div className="w-full max-w-md mt-4 p-4 bg-emerald-50 border-2 border-emerald-200 rounded-xl">
+                    <p className="text-xs text-emerald-700 font-medium mb-1">Or share this easy link:</p>
+                    <p className="text-lg font-bold text-emerald-900 text-center" data-testid="tip-link">{restaurant.tip_link}</p>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(restaurant.tip_link);
+                        toast.success('Link copied!');
+                      }}
+                      className="mt-2 text-sm text-emerald-700 hover:text-emerald-900 underline"
+                      data-testid="copy-link-button"
+                    >
+                      Click to copy
+                    </button>
+                  </div>
+                )}
+                
+                <Button onClick={downloadQR} className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-full mt-6" data-testid="download-qr-button">Download QR Code</Button>
               </CardContent>
             </Card>
           </div>
