@@ -130,6 +130,7 @@ class RestaurantUpdate(BaseModel):
     plan_type: Optional[str] = None
     review_click_limit: Optional[int] = None
     enforce_review_limit: Optional[bool] = None
+    mode_change_used: Optional[bool] = None
 
 class RestaurantResponse(BaseModel):
     id: str
@@ -145,6 +146,7 @@ class RestaurantResponse(BaseModel):
     plan_type: Optional[str] = "freemium"
     review_click_limit: Optional[int] = 100
     enforce_review_limit: Optional[bool] = True
+    mode_change_used: Optional[bool] = False
     admin_id: str
 
 class StaffCreate(BaseModel):
