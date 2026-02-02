@@ -589,7 +589,14 @@ async def get_guest_restaurant_by_slug(slug: str):
     if not restaurant:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Restaurant not found")
     
-    review_clicks_available = restaurant.get("review_clicks_used", 0) < 100
+    review_clicks_used = restaurant.get("review_clicks_used", 0)
+    review_click_limit = restaurant.get("review_click_limit", 100)
+    enforce_limit = restaurant.get("enforce_review_limit", True)
+    
+    # Check if review clicks are available based on plan and enforcement
+    review_clicks_available = True
+    if enforce_limit:
+        review_clicks_available = review_clicks_used < review_click_limit
     
     return GuestRestaurantInfo(
         id=restaurant["id"],
