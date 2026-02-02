@@ -276,7 +276,7 @@ async def create_restaurant(restaurant: RestaurantCreate, admin=Depends(get_curr
     if existing_slug:
         slug = f"{slug}-{restaurant_id[:8]}"
     
-    frontend_url = os.environ.get("FRONTEND_URL", "https://digitaltips.preview.emergentagent.com")
+    frontend_url = os.environ.get("FRONTEND_URL", "https://tipconnect.preview.emergentagent.com")
     qr_code = generate_qr_code(restaurant_id, slug, frontend_url)
     tip_link = f"www.tipdirect.in/{slug}/tips"
     
@@ -837,7 +837,7 @@ async def create_restaurant_as_admin(restaurant: RestaurantCreate, admin=Depends
     if existing_slug:
         slug = f"{slug}-{restaurant_id[:8]}"
     
-    frontend_url = os.environ.get("FRONTEND_URL", "https://digitaltips.preview.emergentagent.com")
+    frontend_url = os.environ.get("FRONTEND_URL", "https://tipconnect.preview.emergentagent.com")
     qr_code = generate_qr_code(restaurant_id, slug, frontend_url)
     tip_link = f"www.tipdirect.in/{slug}/tips"
     
