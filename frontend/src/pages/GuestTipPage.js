@@ -209,27 +209,29 @@ const GuestTipPage = () => {
 
             <div className="mb-6">
               <Label className="text-sm text-gray-600 mb-2 block">Approximate bill size (Optional)</Label>
-              <RadioGroup value={billRange} onValueChange={handleBillRangeSelect}>
-                <div className="grid grid-cols-3 gap-2">
-                  <div className={`border-2 rounded-lg p-3 text-center cursor-pointer transition-all ${billRange === 'under_2000' ? 'border-emerald-700 bg-emerald-50' : 'border-gray-200'}`} onClick={() => handleBillRangeSelect('under_2000')} data-testid="bill-range-under-2000">
-                    <RadioGroupItem value="under_2000" id="under_2000" className="hidden" />
-                    <Label htmlFor="under_2000" className="cursor-pointer text-sm font-medium">Under ₹2,000</Label>
-                  </div>
-                  <div className={`border-2 rounded-lg p-3 text-center cursor-pointer transition-all ${billRange === 'between_2000_5000' ? 'border-emerald-700 bg-emerald-50' : 'border-gray-200'}`} onClick={() => handleBillRangeSelect('between_2000_5000')} data-testid="bill-range-2000-5000">
-                    <RadioGroupItem value="between_2000_5000" id="between_2000_5000" className="hidden" />
-                    <Label htmlFor="between_2000_5000" className="cursor-pointer text-sm font-medium">₹2,000-₹5,000</Label>
-                  </div>
-                  <div className={`border-2 rounded-lg p-3 text-center cursor-pointer transition-all ${billRange === 'above_5000' ? 'border-emerald-700 bg-emerald-50' : 'border-gray-200'}`} onClick={() => handleBillRangeSelect('above_5000')} data-testid="bill-range-above-5000">
-                    <RadioGroupItem value="above_5000" id="above_5000" className="hidden" />
-                    <Label htmlFor="above_5000" className="cursor-pointer text-sm font-medium">Above ₹5,000</Label>
-                  </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div 
+                  className={`border-2 rounded-lg p-3 text-center cursor-pointer transition-all ${billRange === 'under_2000' ? 'border-emerald-700 bg-emerald-50' : 'border-gray-200 hover:border-gray-300'}`} 
+                  onClick={() => handleBillRangeSelect('under_2000')} 
+                  data-testid="bill-range-under-2000"
+                >
+                  <span className="text-sm font-medium">Under ₹2,000</span>
                 </div>
-              </RadioGroup>
-              {billRange && (
-                <button onClick={() => handleBillRangeSelect(null)} className="text-sm text-emerald-700 mt-2" data-testid="reset-bill-range">
-                  Reset selection
-                </button>
-              )}
+                <div 
+                  className={`border-2 rounded-lg p-3 text-center cursor-pointer transition-all ${billRange === 'between_2000_5000' ? 'border-emerald-700 bg-emerald-50' : 'border-gray-200 hover:border-gray-300'}`} 
+                  onClick={() => handleBillRangeSelect('between_2000_5000')} 
+                  data-testid="bill-range-2000-5000"
+                >
+                  <span className="text-sm font-medium">₹2,000-₹5,000</span>
+                </div>
+                <div 
+                  className={`border-2 rounded-lg p-3 text-center cursor-pointer transition-all ${billRange === 'above_5000' ? 'border-emerald-700 bg-emerald-50' : 'border-gray-200 hover:border-gray-300'}`} 
+                  onClick={() => handleBillRangeSelect('above_5000')} 
+                  data-testid="bill-range-above-5000"
+                >
+                  <span className="text-sm font-medium">Above ₹5,000</span>
+                </div>
+              </div>
             </div>
 
             <h3 className="text-lg font-semibold mb-3">Select Tip Amount</h3>
