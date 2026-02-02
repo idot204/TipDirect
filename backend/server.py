@@ -350,7 +350,7 @@ async def create_staff(staff: StaffCreate, admin=Depends(get_current_admin)):
 
 @api_router.get("/staff/sample-excel")
 async def download_sample_excel():
-    \"\"\"Download sample Excel file for staff upload\"\"\"
+    """Download sample Excel file for staff upload"""
     wb = Workbook()
     ws = wb.active
     ws.title = "Staff List"
