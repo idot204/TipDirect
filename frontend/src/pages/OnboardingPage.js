@@ -358,6 +358,7 @@ const OnboardingPage = () => {
                             <table className="w-full">
                               <thead className="bg-gray-50 border-b">
                                 <tr>
+                                  <th className="text-left p-3 text-sm font-semibold">Photo</th>
                                   <th className="text-left p-3 text-sm font-semibold">Full Name</th>
                                   <th className="text-left p-3 text-sm font-semibold">UPI ID</th>
                                   <th className="text-left p-3 text-sm font-semibold">Status</th>
@@ -367,6 +368,15 @@ const OnboardingPage = () => {
                               <tbody>
                                 {manualStaff.map((staff, index) => (
                                   <tr key={index} className="border-b last:border-b-0" data-testid={`manual-staff-row-${index}`}>
+                                    <td className="p-3">
+                                      {staff.photo_url ? (
+                                        <img src={staff.photo_url} alt={staff.name} className="w-10 h-10 rounded-full object-cover" />
+                                      ) : (
+                                        <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-600 text-sm font-semibold">
+                                          {staff.name.charAt(0)}
+                                        </div>
+                                      )}
+                                    </td>
                                     <td className="p-3">{staff.name}</td>
                                     <td className="p-3 text-sm text-gray-600">{staff.upi_id}</td>
                                     <td className="p-3">
