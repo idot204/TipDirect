@@ -7,6 +7,8 @@ import AuthPage from '@/pages/AuthPage';
 import OnboardingPage from '@/pages/OnboardingPage';
 import DashboardPage from '@/pages/DashboardPage';
 import GuestTipPage from '@/pages/GuestTipPage';
+import PlatformAdminLogin from '@/pages/PlatformAdminLogin';
+import PlatformAdminDashboard from '@/pages/PlatformAdminDashboard';
 import ProtectedRoute from '@/components/ProtectedRoute';
 
 function App() {
