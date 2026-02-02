@@ -1,0 +1,170 @@
+{
+  "identity": {
+    "name": "TipDirect",
+    "mission": "Enable seamless digital tipping for Indian hospitality staff.",
+    "values": ["Trust", "Simplicity", "Appreciation", "Speed"],
+    "tone": "Professional, Clean, Modern, Indian-First"
+  },
+  "typography": {
+    "font_family": {
+      "heading": "Outfit, sans-serif",
+      "body": "Inter, sans-serif",
+      "mono": "JetBrains Mono, monospace"
+    },
+    "weights": {
+      "light": 300,
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600,
+      "bold": 700
+    },
+    "sizes": {
+      "xs": "0.75rem",
+      "sm": "0.875rem",
+      "base": "1rem",
+      "lg": "1.125rem",
+      "xl": "1.25rem",
+      "2xl": "1.5rem",
+      "3xl": "1.875rem",
+      "4xl": "2.25rem",
+      "5xl": "3rem"
+    }
+  },
+  "colors": {
+    "primary": {
+      "DEFAULT": "#047857",
+      "foreground": "#FFFFFF",
+      "hover": "#065F46",
+      "light": "#D1FAE5"
+    },
+    "secondary": {
+      "DEFAULT": "#D97706",
+      "foreground": "#FFFFFF",
+      "hover": "#B45309",
+      "light": "#FEF3C7"
+    },
+    "background": {
+      "DEFAULT": "#FFFFFF",
+      "subtle": "#F9FAFB",
+      "dark": "#111827"
+    },
+    "text": {
+      "primary": "#111827",
+      "secondary": "#4B5563",
+      "muted": "#9CA3AF",
+      "inverted": "#FFFFFF"
+    },
+    "status": {
+      "success": "#10B981",
+      "error": "#EF4444",
+      "warning": "#F59E0B",
+      "info": "#3B82F6"
+    },
+    "border": {
+      "DEFAULT": "#E5E7EB",
+      "focus": "#047857"
+    }
+  },
+  "layout": {
+    "spacing": {
+      "container_padding": "p-4 md:p-8 lg:p-12",
+      "section_gap": "gap-8 md:gap-12",
+      "element_gap": "gap-4"
+    },
+    "container": {
+      "max_width": "max-w-7xl",
+      "mobile_width": "max-w-md"
+    },
+    "radius": {
+      "default": "rounded-lg",
+      "button": "rounded-full",
+      "card": "rounded-xl"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-primary text-primary-foreground hover:bg-primary-hover rounded-full px-6 py-3 font-medium transition-all shadow-sm hover:shadow-md active:scale-95",
+      "secondary": "bg-secondary text-secondary-foreground hover:bg-secondary-hover rounded-full px-6 py-3 font-medium transition-all shadow-sm hover:shadow-md active:scale-95",
+      "outline": "border-2 border-primary text-primary hover:bg-primary-light rounded-full px-6 py-3 font-medium transition-all active:scale-95",
+      "ghost": "text-gray-600 hover:bg-gray-100 rounded-lg px-4 py-2 transition-colors"
+    },
+    "cards": {
+      "default": "bg-white border border-gray-100 shadow-sm rounded-xl p-6 hover:shadow-md transition-shadow",
+      "interactive": "bg-white border border-gray-200 shadow-sm rounded-xl p-4 cursor-pointer hover:border-primary hover:shadow-md transition-all active:scale-[0.98]",
+      "flat": "bg-gray-50 rounded-xl p-4 border border-transparent"
+    },
+    "inputs": {
+      "default": "w-full rounded-lg border-gray-300 focus:border-primary focus:ring-primary px-4 py-3 transition-all bg-white"
+    }
+  },
+  "images": {
+    "hero_bg": {
+      "url": "https://images.unsplash.com/photo-1763626080059-523898c7ffef?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "alt": "Cozy Indian Restaurant Interior",
+      "usage": "Landing page hero background, Login screen side panel"
+    },
+    "staff_avatars": [
+      {
+        "url": "https://images.unsplash.com/photo-1759521296144-fe6f2d2dc769?crop=entropy&cs=srgb&fm=jpg&q=85",
+        "alt": "Professional Chef/Waiter",
+        "usage": "Staff profile placeholder"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1647483684830-7ddde27dcf4d?crop=entropy&cs=srgb&fm=jpg&q=85",
+        "alt": "Happy Waiter Serving",
+        "usage": "Staff profile placeholder"
+      }
+    ],
+    "cafe_ambience": {
+      "url": "https://images.unsplash.com/photo-1751956066306-c5684cbcf385?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "alt": "Cafe Interior",
+      "usage": "Alternative background for cafe category"
+    }
+  },
+  "page_guidelines": {
+    "landing_page": {
+      "layout": "Hero section with split screen (Text Left, Image Right). Feature grid with icons. Trust badges.",
+      "bg_style": "White background with subtle gray patterns or gradients.",
+      "cta_style": "Large primary button 'Get Started Free'."
+    },
+    "guest_tipping_flow": {
+      "layout": "Mobile-first single column. Max-width-md centered.",
+      "header": "Restaurant Logo + Name centered. Clean white bg.",
+      "staff_selection": "Grid of 2 columns for staff cards. Circular avatars.",
+      "tip_amount": "Horizontal scroll or grid of pill-shaped buttons for amounts. Custom amount input below.",
+      "payment": "Prominent 'Pay via UPI' button (Green). Secure icon.",
+      "feedback": "Star rating component. Simple text area."
+    },
+    "admin_dashboard": {
+      "layout": "Sidebar navigation (Left). Top header with user profile. Main content area with padding.",
+      "stats_cards": "Simple cards with Label, Big Number, and Trend Indicator.",
+      "tables": "Shadcn Table component. Clean rows. Action menu on right.",
+      "qr_generator": "Card with QR preview and 'Download' button."
+    }
+  },
+  "universal_guidelines": {
+    "accessibility": {
+      "contrast": "Ensure text meets WCAG AA standards.",
+      "focus": "Visible focus rings on all interactive elements.",
+      "aria": "Use aria-labels for icon-only buttons."
+    },
+    "motion": {
+      "hover": "Scale up slightly (1.02) or lift (-2px) on hover.",
+      "page_load": "Fade in content (opacity 0 to 1) over 0.3s.",
+      "reduced_motion": "Respect user preferences."
+    },
+    "testing": {
+      "attribute": "data-testid",
+      "format": "kebab-case (e.g., 'submit-tip-button')"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Use 'Outfit' font for all headings and 'Inter' for body text.",
+    "Implement the 'Guest Tipping Flow' as a mobile-first experience.",
+    "Use the provided image URLs for placeholders.",
+    "Ensure all buttons have the 'rounded-full' style for a modern, friendly feel.",
+    "Do not use complex gradients; stick to solid colors and subtle shadows.",
+    "For the Admin Dashboard, use the 'Sidebar' layout pattern.",
+    "Use Shadcn UI components but override styles to match the 'rounded-xl' and 'rounded-full' aesthetic."
+  ]
+}
