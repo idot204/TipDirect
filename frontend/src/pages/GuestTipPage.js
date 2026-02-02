@@ -142,28 +142,6 @@ const GuestTipPage = () => {
     }
   };
 
-  const handleFeedbackSubmit = async () => {
-    try {
-      if (feedback.rating > 0 || feedback.comment.trim()) {
-        await axios.post(`${API}/guest/${restaurantId}/feedback`, feedback);
-      }
-      setStep('thank-you');
-    } catch (error) {
-      toast.error('Failed to submit feedback');
-    }
-  };
-
-  const handleReviewClick = async () => {
-    try {
-      await axios.post(`${API}/guest/${restaurantId}/review-click`);
-      if (restaurant.google_review_link) {
-        window.open(restaurant.google_review_link, '_blank');
-      }
-    } catch (error) {
-      console.error('Failed to track review click');
-    }
-  };
-
   if (step === 'loading') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
