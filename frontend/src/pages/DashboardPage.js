@@ -158,24 +158,7 @@ function DashboardPage() {
                       <Input placeholder="UPI ID" data-testid="staff-upi-input" value={newStaff.upi_id} onChange={(e) => setNewStaff({ ...newStaff, upi_id: e.target.value })} required className="rounded-lg" />
                       <Button type="submit" className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-full" data-testid="add-staff-button">Add</Button>
                     </form>
-                    <div className="space-y-3">
-                      {staff.map((m) => (
-                        <div key={m.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl" data-testid={`staff-item-${m.id}`}>
-                          <div className="flex-1">
-                            <div className="font-semibold">{m.name}</div>
-                            <div className="text-sm text-gray-600">{m.upi_id}</div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className={`text-sm px-3 py-1 rounded-full ${m.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'}`}>
-                              {m.is_active ? 'Active' : 'Inactive'}
-                            </span>
-                            <Button size="sm" variant="outline" onClick={() => handleToggleStaff(m.id, m.is_active)} className="rounded-full">
-                              {m.is_active ? 'Deactivate' : 'Activate'}
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    <StaffList staff={staff} onToggle={handleToggleStaff} />
                   </>
                 ) : (
                   <div className="text-center py-8 text-gray-600" data-testid="pooled-mode-message">
